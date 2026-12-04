@@ -1,0 +1,147 @@
+<div class="settings-page">
+  <div v-if="(!menuReady)" class="load-error">
+    <span class="load-error-title">页面加载失败</span>
+    <span class="load-error-copy">{{loadError}}</span>
+    <div class="retry-button" @click="dispatch('loadMenu', $event, {})" role="button">重新加载</div>
+  </div>
+
+  <template v-else>
+  <div class="settings-header">
+    <div>
+      <span class="settings-title">菜品管理</span>
+      <span class="settings-subtitle">当前共 {{totalCount}} 道菜</span>
+    </div>
+    <div class="header-actions">
+      <div class="sort-button" @click="dispatch('openSort', $event, {})" role="button">调整顺序</div>
+      <div class="create-button" @click="dispatch('openAdd', $event, {})" role="button">＋ 新增菜品</div>
+    </div>
+  </div>
+
+  <div data-horizontal="" class="filter-scroll">
+    <div :class="'filter-item ' + (activeFilter === 'all' ? 'filter-item--active' : '')" @click="dispatch('chooseFilter', $event, {id: 'all'})">全部</div>
+    <div :class="'filter-item ' + (activeFilter === item.id ? 'filter-item--active' : '')" v-for="(item, index) in (categoryOptions)" :key="item.id" @click="dispatch('chooseFilter', $event, {id: (item.id)})">{{item.title}}</div>
+  </div>
+
+  <div class="dish-admin-list">
+    <div class="dish-admin-item" v-for="(item, index) in (visibleDishes)" :key="item.id">
+      <img data-fit="cover" class="admin-image" :src="assetUrl((item.image))" />
+      <div class="admin-content">
+        <div class="admin-main-row">
+          <span class="admin-name">{{item.name}}</span>
+        </div>
+        <span class="admin-category">{{item.category}}</span>
+        <div class="admin-tags">
+          <span class="admin-tag" v-for="(taste, index) in (item.tastes)" :key="taste">{{taste}}</span>
+        </div>
+      </div>
+      <div class="admin-actions">
+        <div class="icon-action edit-action" @click="dispatch('openEdit', $event, {id: (item.id)})" role="button" aria-label="编辑菜品">编</div>
+        <div class="icon-action delete-action" @click="dispatch('deleteDish', $event, {id: (item.id)})" role="button" aria-label="删除菜品">删</div>
+      </div>
+    </div>
+  </div>
+
+  <div v-if="(visibleDishes.length === 0)" class="admin-empty">
+    <span class="admin-empty-title">这个分类还没有菜品</span>
+    <span class="admin-empty-copy">点击右上角新增一道吧</span>
+  </div>
+
+  <div v-if="(editorVisible)" class="editor-mask" @click="dispatch('closeEditor', $event, {})">
+    <div class="editor-panel" @click.stop="dispatch('stopPropagation', $event, {})">
+      <div class="editor-heading">
+        <span class="editor-title">{{editorTitle}}</span>
+        <div class="close-button" @click="dispatch('closeEditor', $event, {})" role="button" aria-label="关闭">×</div>
+      </div>
+
+      <div class="form-body">
+        <div class="form-field">
+          <span class="form-label">菜品名称</span>
+          <input class="form-input" :value="(form.name)" maxlength="16" placeholder="例如：可乐鸡翅" @input="dispatch('updateField', $event, {field: 'name'})" />
+        </div>
+
+        <div class="form-field">
+          <span class="form-label">所属分类</span>
+          <ListPicker :range="(categoryOptions)" range-key="title" :value="(formCategoryIndex)" @change="dispatch('changeCategory', $event, {})">
+            <div class="picker-value">{{selectedCategoryTitle}}<span>⌄</span></div>
+          </ListPicker>
+        </div>
+
+        <div class="form-field">
+          <span class="form-label">特色简介</span>
+          <input class="form-input" :value="(form.description)" maxlength="24" placeholder="例如：外酥里嫩，酸甜超开胃" @input="dispatch('updateField', $event, {field: 'description'})" />
+          <span class="form-hint">短短一句更诱人，首页只展示一行</span>
+        </div>
+
+        <div class="form-field">
+          <span class="form-label">口感标签</span>
+          <input class="form-input" :value="(form.tasteText)" maxlength="20" placeholder="用顿号分隔，例如：香辣、鲜嫩" @input="dispatch('updateField', $event, {field: 'tasteText'})" />
+          <span class="form-hint">首页最多展示前两个标签</span>
+        </div>
+
+        <div class="form-field">
+          <span class="form-label">菜品图片</span>
+          <div class="image-picker">
+            <img data-fit="cover" class="image-preview" :src="assetUrl((form.image))" />
+            <div class="image-picker-copy">
+              <span class="image-label">{{selectedImageLabel}}</span>
+              <span class="image-hint">{{imageUploading ? '正在上传到云存储' : '推荐使用清晰的正方形菜品图'}}</span>
+            </div>
+          </div>
+          <div class="image-actions">
+            <div :class="'image-action image-action--album ' + (imageUploading ? 'image-action--disabled' : '')" @click="dispatch('chooseDishImage', $event, {})" role="button">{{imageUploading ? '上传中...' : '从相册选择'}}</div>
+            <ListPicker class="image-library-picker" :range="(imageOptions)" range-key="label" :value="(formImageIndex)" :disabled="(imageUploading)" @change="dispatch('changeImage', $event, {})">
+              <div class="image-action image-action--library">选择内置图片 <span class="picker-arrow">⌄</span></div>
+            </ListPicker>
+          </div>
+        </div>
+      </div>
+
+      <div class="editor-footer">
+        <div class="cancel-button" @click="dispatch('closeEditor', $event, {})" role="button">取消</div>
+        <div class="save-button" @click="dispatch('saveDish', $event, {})" role="button">保存菜品</div>
+      </div>
+    </div>
+  </div>
+
+  <div v-if="(sortVisible)" class="sort-mask" @click="dispatch('closeSort', $event, {})">
+    <div class="sort-panel" @click.stop="dispatch('stopPropagation', $event, {})">
+      <div class="sort-heading">
+        <div>
+          <span class="sort-title">调整顺序</span>
+          <span class="sort-subtitle">按住右侧图标上下拖动</span>
+        </div>
+        <div class="sort-done" @click="dispatch('closeSort', $event, {})" role="button">完成</div>
+      </div>
+
+      <div class="sort-switch">
+        <div :class="'sort-switch-item ' + (sortMode === 'categories' ? 'sort-switch-item--active' : '')" @click="dispatch('chooseSortMode', $event, {mode: 'categories'})">分类顺序</div>
+        <div :class="'sort-switch-item ' + (sortMode === 'dishes' ? 'sort-switch-item--active' : '')" @click="dispatch('chooseSortMode', $event, {mode: 'dishes'})">菜品顺序</div>
+      </div>
+
+      <div class="sort-body" v-if="(sortMode === 'categories')">
+        <div class="sort-area" :style="'height: ' + (categorySortAreaHeight) + 'rem;'">
+          <SortRow class="sort-category-row" v-for="(item, index) in (sortCategories)" :key="item.id" :y="(item.sortY)" @start="dispatch('startSortMove', $event, {type: 'category', id: (item.id), index: (index)})" @move="dispatch('trackSortMove', $event, {type: 'category', id: (item.id), index: (index)})" @finish="dispatch('finishSortMove', $event, {type: 'category', id: (item.id), index: (index)})">
+            <span class="sort-category-name">{{item.icon}} {{item.title}}</span>
+            <span class="sort-row-meta">{{item.dishCount}} 道</span>
+            <span class="drag-handle">≡</span>
+          </SortRow>
+        </div>
+      </div>
+
+      <div class="sort-body" v-else>
+        <div data-horizontal="" class="sort-category-scroll">
+          <div :class="'sort-category-option ' + (sortCategoryId === item.id ? 'sort-category-option--active' : '')" v-for="(item, index) in (sortCategories)" :key="item.id" @click="dispatch('chooseSortCategory', $event, {id: (item.id)})">{{item.title}}</div>
+        </div>
+        <div class="sort-area sort-dish-area" :style="'height: ' + (dishSortAreaHeight) + 'rem;'">
+          <SortRow class="sort-dish-row" v-for="(item, index) in (sortDishes)" :key="item.id" :y="(item.sortY)" @start="dispatch('startSortMove', $event, {type: 'dish', id: (item.id), index: (index)})" @move="dispatch('trackSortMove', $event, {type: 'dish', id: (item.id), index: (index)})" @finish="dispatch('finishSortMove', $event, {type: 'dish', id: (item.id), index: (index)})">
+            <img data-fit="cover" class="sort-dish-image" :src="assetUrl((item.image))" />
+            <span class="sort-dish-name">{{item.name}}</span>
+            <span class="drag-handle">≡</span>
+          </SortRow>
+        </div>
+        <div v-if="(!sortDishes.length)" class="sort-empty">这个分类还没有菜品</div>
+      </div>
+    </div>
+  </div>
+  </template>
+</div>

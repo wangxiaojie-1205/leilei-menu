@@ -1,0 +1,404 @@
+.admin-body {
+  min-height: 100vh;
+  padding: 30rem 28rem calc(48rem + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.admin-header {
+  padding: 8rem 2rem 24rem;
+}
+
+.admin-title,
+.admin-subtitle,
+.summary-value,
+.summary-label,
+.space-code,
+.space-meta,
+.detail-title,
+.detail-meta,
+.order-number,
+.order-time,
+.dish-name,
+.dish-description {
+  display: block;
+}
+
+.admin-title {
+  color: #2f2c28;
+  font-size: 42rem;
+  font-weight: 700;
+}
+
+.admin-subtitle {
+  margin-top: 7rem;
+  color: #8f8881;
+  font-size: 25rem;
+}
+
+.summary-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border: 2rem solid #e6e1dc;
+  border-radius: 20rem;
+  background: #ffffff;
+}
+
+.summary-item {
+  position: relative;
+  padding: 24rem 8rem;
+  text-align: center;
+}
+
+.summary-item + .summary-item::before {
+  position: absolute;
+  top: 22rem;
+  bottom: 22rem;
+  left: 0;
+  width: 2rem;
+  background: #eee9e5;
+  content: '';
+}
+
+.summary-value {
+  color: #2f5f53;
+  font-size: 35rem;
+  font-weight: 700;
+}
+
+.summary-label {
+  margin-top: 5rem;
+  color: #938c85;
+  font-size: 22rem;
+}
+
+.space-scroll {
+  width: 100%;
+  margin-top: 22rem;
+  white-space: nowrap;
+}
+
+.space-options {
+  display: inline-flex;
+  padding-right: 28rem;
+}
+
+.space-option {
+  width: 190rem;
+  margin-right: 14rem;
+  padding: 17rem 18rem;
+  border: 2rem solid #e1dcd7;
+  border-radius: 16rem;
+  box-sizing: border-box;
+  background: #ffffff;
+}
+
+.space-option--active {
+  border-color: #397565;
+  background: #edf5f2;
+}
+
+.space-code {
+  overflow: hidden;
+  color: #37332f;
+  font-size: 27rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.space-meta {
+  overflow: hidden;
+  margin-top: 5rem;
+  color: #958d86;
+  font-size: 21rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 28rem;
+}
+
+.detail-title {
+  color: #34312d;
+  font-size: 31rem;
+  font-weight: 700;
+}
+
+.detail-meta {
+  margin-top: 5rem;
+  color: #928b84;
+  font-size: 22rem;
+}
+
+.detail-count {
+  color: #2e7d68;
+  font-size: 23rem;
+  font-weight: 650;
+}
+
+.view-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 20rem;
+  padding: 5rem;
+  border-radius: 14rem;
+  background: #e9e5e1;
+}
+
+.switch-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 62rem;
+  border-radius: 10rem;
+  color: #817a74;
+  font-size: 25rem;
+}
+
+.switch-item--active {
+  background: #ffffff;
+  color: #35312d;
+  font-weight: 700;
+  box-shadow: 0 3rem 10rem rgba(63, 54, 47, 0.08);
+}
+
+.admin-order {
+  margin-top: 16rem;
+  padding: 24rem;
+  border: 2rem solid #e6e1dc;
+  border-radius: 20rem;
+  background: #ffffff;
+}
+
+.order-heading,
+.order-dish {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.order-heading > view:first-child {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+}
+
+.order-number {
+  color: #36322e;
+  font-size: 27rem;
+  font-weight: 700;
+}
+
+.order-time {
+  overflow: hidden;
+  margin-top: 5rem;
+  color: #9a928b;
+  font-size: 21rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order-status {
+  margin-left: 16rem;
+  padding: 8rem 13rem;
+  border-radius: 10rem;
+  background: #fff1eb;
+  color: #c05c4d;
+  font-size: 21rem;
+}
+
+.order-status--ready {
+  background: #eaf4ef;
+  color: #2e7d68;
+}
+
+.order-dishes {
+  margin-top: 18rem;
+  padding-top: 12rem;
+  border-top: 2rem solid #f0ece8;
+}
+
+.admin-history {
+  margin-top: 14rem;
+  padding-top: 16rem;
+  border-top: 2rem solid #f0ece8;
+}
+
+.admin-history-title {
+  display: block;
+  margin-bottom: 10rem;
+  color: #665f58;
+  font-size: 22rem;
+  font-weight: 650;
+}
+
+.admin-history-item {
+  display: flex;
+  align-items: center;
+  min-height: 46rem;
+}
+
+.admin-history-dot {
+  width: 12rem;
+  height: 12rem;
+  flex: none;
+  border-radius: 50%;
+  background: #e65f4f;
+}
+
+.admin-history-status {
+  width: 104rem;
+  margin-left: 12rem;
+  color: #4d4741;
+  font-size: 22rem;
+}
+
+.admin-history-meta {
+  min-width: 0;
+  flex: 1;
+  color: #9a928b;
+  font-size: 20rem;
+  text-align: right;
+}
+
+.admin-order-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rem;
+  padding-top: 16rem;
+  border-top: 2rem solid #f0ece8;
+}
+
+.admin-order-summary {
+  color: #928b84;
+  font-size: 21rem;
+}
+
+.admin-advance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 132rem;
+  height: 58rem;
+  border-radius: 14rem;
+  background: #2e7d68;
+  color: #ffffff;
+  font-size: 23rem;
+  font-weight: 650;
+}
+
+.admin-advance--disabled {
+  opacity: 0.55;
+}
+
+.admin-ready {
+  color: #2e7d68;
+  font-size: 23rem;
+  font-weight: 650;
+}
+
+.order-dish {
+  min-height: 50rem;
+}
+
+.order-dish-name {
+  color: #5a544f;
+  font-size: 24rem;
+}
+
+.order-dish-count {
+  color: #9a928b;
+  font-size: 22rem;
+}
+
+.menu-section {
+  margin-top: 22rem;
+}
+
+.category-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4rem 10rem;
+}
+
+.category-title {
+  color: #38342f;
+  font-size: 29rem;
+  font-weight: 700;
+}
+
+.category-count {
+  color: #938c85;
+  font-size: 22rem;
+}
+
+.admin-dish {
+  display: flex;
+  align-items: center;
+  min-height: 112rem;
+  margin-bottom: 12rem;
+  padding: 14rem;
+  border: 2rem solid #e8e3de;
+  border-radius: 18rem;
+  box-sizing: border-box;
+  background: #ffffff;
+}
+
+.dish-image {
+  width: 84rem;
+  height: 84rem;
+  flex: none;
+  border-radius: 12rem;
+  background: #efebe7;
+}
+
+.dish-copy {
+  min-width: 0;
+  margin-left: 18rem;
+}
+
+.dish-name {
+  color: #37332f;
+  font-size: 27rem;
+  font-weight: 700;
+}
+
+.dish-description {
+  overflow: hidden;
+  margin-top: 6rem;
+  color: #8e8780;
+  font-size: 22rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loading-state,
+.empty-state-small,
+.admin-error {
+  margin-top: 26rem;
+  padding: 58rem 24rem;
+  color: #958e87;
+  font-size: 25rem;
+  text-align: center;
+}
+
+.admin-error {
+  border-radius: 18rem;
+  background: #fff0ec;
+  color: #a65045;
+}
+
+.retry-action {
+  width: 150rem;
+  margin: 22rem auto 0;
+  padding: 13rem 0;
+  border-radius: 12rem;
+  background: #a65045;
+  color: #ffffff;
+}

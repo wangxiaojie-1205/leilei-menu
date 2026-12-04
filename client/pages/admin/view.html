@@ -1,0 +1,105 @@
+<div class="admin-page">
+  <div class="admin-header">
+    <span class="admin-title">全局管理</span>
+    <span class="admin-subtitle">查看全部情侣空间的菜单与订单</span>
+  </div>
+
+  <div class="summary-row">
+    <div class="summary-item">
+      <span class="summary-value">{{summary.spaceCount}}</span>
+      <span class="summary-label">情侣空间</span>
+    </div>
+    <div class="summary-item">
+      <span class="summary-value">{{summary.dishCount}}</span>
+      <span class="summary-label">全部菜品</span>
+    </div>
+    <div class="summary-item">
+      <span class="summary-value">{{summary.orderCount}}</span>
+      <span class="summary-label">全部订单</span>
+    </div>
+  </div>
+
+  <div v-if="(loadError)" class="admin-error">
+    <span>{{loadError}}</span>
+    <div class="retry-action" @click="dispatch('loadSpaces', $event, {})" role="button">重新加载</div>
+  </div>
+
+  <template v-else-if="(!loading)">
+    <div data-horizontal="" v-if="(spaces.length)" class="space-scroll">
+      <div class="space-options">
+        <div :class="'space-option ' + (activeSpaceId === item.id ? 'space-option--active' : '')" v-for="(item, index) in (spaces)" :key="item.id" @click="dispatch('chooseSpace', $event, {id: (item.id)})">
+          <span class="space-code">{{item.spaceName}}</span>
+          <span class="space-meta">{{item.memberNames}} · {{item.orderCount}}单{{item.menuShareEnabled ? ' · 共享菜单' : ''}}</span>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="(activeSpace)" class="detail-heading">
+      <div>
+        <span class="detail-title">{{activeSpace.spaceName}}</span>
+        <span class="detail-meta">{{activeSpace.memberNames}} · 邀请码 {{activeSpace.inviteCode}}{{activeSpace.menuShareEnabled ? ' · 共享菜单' : ''}}</span>
+      </div>
+      <span class="detail-count">{{dishCount}} 道菜</span>
+    </div>
+
+    <div v-if="(activeSpace)" class="view-switch">
+      <div :class="'switch-item ' + (viewMode === 'orders' ? 'switch-item--active' : '')" @click="dispatch('chooseView', $event, {mode: 'orders'})">订单</div>
+      <div :class="'switch-item ' + (viewMode === 'menu' ? 'switch-item--active' : '')" @click="dispatch('chooseView', $event, {mode: 'menu'})">菜单</div>
+    </div>
+
+    <div v-if="(detailLoading)" class="loading-state">正在读取云端数据...</div>
+
+    <template v-else-if="(viewMode === 'orders')">
+      <div class="admin-order" v-for="(order, index) in (orders)" :key="order.id">
+        <div class="order-heading">
+          <div>
+            <span class="order-number">订单 #{{order.number}}</span>
+            <span class="order-time">{{order.createdAt}} · 下单人：{{order.creatorName || '下单人'}}</span>
+          </div>
+          <span :class="'order-status ' + (order.statusIndex === 3 ? 'order-status--ready' : '')">{{order.status}}</span>
+        </div>
+        <div class="order-dishes">
+          <div class="order-dish" v-for="(dish, index) in (order.items)" :key="dish.id">
+            <span class="order-dish-name">{{dish.name}}</span>
+            <span class="order-dish-count">× {{dish.quantity}}</span>
+          </div>
+        </div>
+        <div class="admin-history" v-if="(order.statusHistory.length)">
+          <span class="admin-history-title">进度记录</span>
+          <div class="admin-history-item" v-for="(history, index) in (order.statusHistory)" :key="history.statusIndex">
+            <div class="admin-history-dot"></div>
+            <span class="admin-history-status">{{history.status}}</span>
+            <span class="admin-history-meta">{{history.changedAtText}} · {{history.changedByLabel}}</span>
+          </div>
+        </div>
+        <div class="admin-order-footer">
+          <span class="admin-order-summary">共 {{order.items.length}} 道菜</span>
+          <div v-if="(order.statusIndex &lt; 3)" :class="'admin-advance ' + (advancingOrderId === order.id ? 'admin-advance--disabled' : '')" @click="dispatch('advanceOrder', $event, {id: (order.id)})" role="button">{{advancingOrderId === order.id ? '更新中' : '下一步'}}</div>
+          <span v-else class="admin-ready">可以开饭</span>
+        </div>
+      </div>
+      <div v-if="(!orders.length)" class="empty-state-small">这个空间还没有订单</div>
+    </template>
+
+    <template v-else-if="(viewMode === 'menu')">
+      <div class="menu-section" v-for="(category, index) in (categories)" :key="category.id">
+        <div class="category-heading">
+          <span class="category-title">{{category.icon}} {{category.title}}</span>
+          <span class="category-count">{{category.dishes.length}} 道</span>
+        </div>
+        <div class="admin-dish" v-for="(dish, index) in (category.dishes)" :key="dish.id">
+          <img data-fit="cover" class="dish-image" :src="assetUrl((dish.image))" />
+          <div class="dish-copy">
+            <span class="dish-name">{{dish.name}}</span>
+            <span class="dish-description">{{dish.description}}</span>
+          </div>
+        </div>
+      </div>
+      <div v-if="(!categories.length)" class="empty-state-small">这个空间还没有云端菜单</div>
+    </template>
+
+    <div v-if="(!spaces.length)" class="empty-state-small">目前还没有情侣空间</div>
+  </template>
+
+  <div v-if="(loading)" class="loading-state">正在读取管理数据...</div>
+</div>

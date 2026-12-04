@@ -1,0 +1,101 @@
+body {
+  min-height: 100%;
+  background: #f7f5f2;
+  color: #292724;
+  font-family: SimSun, "Songti SC", STSong, serif;
+}
+
+button,
+input,
+textarea,
+picker {
+  font-family: inherit;
+}
+
+button::after {
+  border: 0;
+}
+
+.page-shell {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 28rem 28rem calc(40rem + env(safe-area-inset-bottom));
+}
+
+.page-heading {
+  margin: 6rem 0 26rem;
+}
+
+.page-title {
+  display: block;
+  font-size: 46rem;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #25231f;
+}
+
+.page-subtitle {
+  display: block;
+  margin-top: 8rem;
+  font-size: 27rem;
+  line-height: 1.5;
+  color: #8a847c;
+}
+
+.empty-state {
+  padding: 120rem 40rem;
+  text-align: center;
+}
+
+.empty-mark {
+  display: block;
+  margin-bottom: 24rem;
+  font-size: 90rem;
+  line-height: 1;
+}
+
+.empty-title {
+  display: block;
+  font-size: 34rem;
+  line-height: 1.4;
+  font-weight: 650;
+  color: #36322e;
+}
+
+.empty-copy {
+  display: block;
+  margin-top: 12rem;
+  font-size: 27rem;
+  line-height: 1.6;
+  color: #928b84;
+}
+
+.primary-button {
+  height: 92rem;
+  border-radius: 8rem;
+  background: #e65f4f;
+  color: #ffffff;
+  font-size: 32rem;
+  font-weight: 650;
+  line-height: 92rem;
+}
+
+.primary-button[disabled] {
+  background: #d2cbc5;
+  color: #ffffff;
+}
+
+.secondary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 76rem;
+  margin-top: 32rem;
+  padding: 0;
+  border-radius: 8rem;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #e65f4f;
+  font-size: 29rem;
+  line-height: normal;
+}

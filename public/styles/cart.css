@@ -1,0 +1,273 @@
+.cart-body {
+  position: relative;
+  isolation: isolate;
+  padding-bottom: 150rem;
+  background: transparent;
+}
+
+.cart-wallpaper,
+.cart-wallpaper-shade {
+  position: fixed;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.cart-wallpaper {
+  opacity: 0.78;
+}
+
+.cart-wallpaper-shade {
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.38);
+}
+
+.cart-page-content {
+  position: relative;
+  z-index: 2;
+}
+
+.cart-list {
+  display: block;
+}
+
+.cart-item {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20rem;
+  padding: 22rem;
+  border: 2rem solid #ebe6e1;
+  border-radius: 22rem;
+  background: #ffffff;
+  box-shadow: 0 8rem 24rem rgba(64, 43, 31, 0.1);
+}
+
+.item-check {
+  flex: none;
+  transform: scale(0.82);
+  transform-origin: left center;
+}
+
+.cart-image {
+  flex: none;
+  width: 150rem;
+  height: 150rem;
+  margin-left: -6rem;
+  border-radius: 16rem;
+  background: #ece6df;
+}
+
+.cart-content {
+  min-width: 0;
+  flex: 1;
+  margin-left: 20rem;
+}
+
+.cart-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cart-name {
+  overflow: hidden;
+  min-width: 0;
+  color: #312e2a;
+  font-size: 31rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove-button {
+  flex: none;
+  margin-left: 12rem;
+  padding: 8rem 0 8rem 14rem;
+  color: #a29a93;
+  font-size: 24rem;
+}
+
+.cart-category {
+  display: block;
+  margin-top: 9rem;
+  color: #9a938b;
+  font-size: 24rem;
+}
+
+.cart-preference {
+  display: block;
+  overflow: hidden;
+  margin-top: 8rem;
+  color: #637cc1;
+  font-size: 23rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cart-remark {
+  display: block;
+  overflow: hidden;
+  margin-top: 6rem;
+  color: #8f7380;
+  font-size: 22rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cart-row--bottom {
+  justify-content: flex-end;
+  margin-top: 14rem;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  height: 56rem;
+  gap: 10rem;
+}
+
+.step-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56rem;
+  height: 56rem;
+  margin: 0;
+  padding: 0;
+  border: 2rem solid #dce1eb;
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: #faf9f7;
+  color: #4b4641;
+  font-size: 32rem;
+  line-height: normal;
+}
+
+.step-button--plus {
+  border-color: #637cc1;
+  background: #637cc1;
+  color: #ffffff;
+  box-shadow: 0 5rem 12rem rgba(99, 124, 193, 0.22);
+}
+
+.step-button--minus {
+  background: #ffffff;
+  color: #637083;
+}
+
+.step-button--pressed {
+  opacity: 0.78;
+  transform: scale(0.92);
+}
+
+.step-count {
+  width: 44rem;
+  color: #36322e;
+  font-size: 26rem;
+  text-align: center;
+}
+
+.cart-summary-wrap {
+  position: fixed;
+  z-index: 10;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 12rem 20rem;
+  border-top: 2rem solid #eee9e5;
+  box-sizing: border-box;
+  background: rgba(247, 245, 242, 0.88);
+  backdrop-filter: blur(8rem);
+}
+
+.cart-summary {
+  display: flex;
+  align-items: center;
+  min-height: 104rem;
+  padding: 12rem 14rem 12rem 24rem;
+  border: 2rem solid #eee8e2;
+  border-radius: 24rem;
+  box-sizing: border-box;
+  background: #ffffff;
+  box-shadow: 0 12rem 38rem rgba(56, 45, 35, 0.12);
+}
+
+.select-all {
+  display: flex;
+  align-items: center;
+  flex: none;
+  color: #625d58;
+  font-size: 26rem;
+}
+
+.select-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34rem;
+  height: 34rem;
+  margin-right: 9rem;
+  border: 2rem solid #cfc7c0;
+  border-radius: 50%;
+  box-sizing: border-box;
+  color: #ffffff;
+  font-size: 23rem;
+}
+
+.select-circle--active {
+  border-color: #e65f4f;
+  background: #e65f4f;
+}
+
+.summary-detail {
+  min-width: 0;
+  flex: 1;
+  margin: 0 14rem;
+  text-align: right;
+}
+
+.summary-count {
+  display: block;
+}
+
+.summary-count {
+  color: #968e87;
+  font-size: 22rem;
+}
+
+.order-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 160rem;
+  height: 76rem;
+  margin: 0;
+  padding: 0;
+  border-radius: 18rem;
+  box-sizing: border-box;
+  background: #e65f4f;
+  color: #ffffff;
+  font-size: 30rem;
+  font-weight: 650;
+  line-height: normal;
+}
+
+.order-button[disabled] {
+  background: #d6cfc9;
+  color: #ffffff;
+}
+
+.cart-page .empty-state {
+  margin-top: 70rem;
+  border-radius: 24rem;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 12rem 34rem rgba(64, 43, 31, 0.12);
+}

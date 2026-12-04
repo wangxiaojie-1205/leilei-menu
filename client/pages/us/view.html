@@ -1,0 +1,123 @@
+<div class="us-page">
+  <div class="couple-cover">
+    <img data-fit="cover" class="cover-image" src="/images/banners/banner-3.png" />
+    <div class="cover-shade"></div>
+    <div class="cover-copy">
+      <div class="couple-avatar">蕾</div>
+      <span class="couple-title">蕾蕾菜单</span>
+      <span class="couple-subtitle">{{anniversary}}</span>
+    </div>
+  </div>
+
+  <div class="us-content">
+    <div class="stats-row">
+      <div class="stat-item">
+        <span class="stat-value">{{cartCount}}</span>
+        <span class="stat-label">待选菜品</span>
+      </div>
+      <div class="stat-item stat-item--link" @click="dispatch('goOrders', $event, {})" role="button" aria-label="查看订单列表">
+        <span class="stat-value">{{orderCount}}</span>
+        <span class="stat-label">一起下单</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-value">{{readyCount}}次</span>
+        <span class="stat-label">幸福开饭</span>
+      </div>
+    </div>
+
+    <div class="couple-space">
+      <div class="space-heading">
+        <div>
+          <span class="space-title">{{couple ? couple.spaceName : '情侣空间'}}</span>
+          <span class="space-status" v-if="(couple)">{{couple.memberNames}} · 情侣关系：{{couple.memberCount === 2 ? '已绑定' : '待绑定'}}</span>
+          <span class="space-role" v-if="(couple)">本次选择：{{couple.myKitchenRole === 'chef' ? '我要做饭' : '我要吃饭'}}</span>
+          <span class="space-role space-role--shared" v-if="(couple &amp;&amp; couple.menuShareEnabled)">菜单双向同步中</span>
+          <span class="space-status" v-if="!couple">{{coupleLoading ? '正在连接云端' : '云端暂时不可用'}}</span>
+        </div>
+        <div class="space-tools" v-if="(couple)">
+          <span class="member-count">{{couple.memberCount}} / 2 人</span>
+          <div class="profile-edit" @click="dispatch('openProfileEditor', $event, {})" role="button">编辑资料</div>
+        </div>
+      </div>
+
+      <div class="invite-row" v-if="couple &amp;&amp; !localOnly">
+        <div class="invite-copy">
+          <span class="invite-label">我的邀请码</span>
+          <span class="invite-code">{{couple.inviteCode}}</span>
+        </div>
+        <div class="invite-actions">
+          <div class="mini-action mini-action--copy" @click="dispatch('copyInviteCode', $event, {})" role="button" aria-label="复制邀请码">复制</div>
+          <div v-if="(couple.role === 'owner')" :class="'mini-action mini-action--refresh ' + (relationSaving ? 'mini-action--disabled' : '')" @click="dispatch('regenerateInvite', $event, {})" role="button" aria-label="重新生成邀请码">换一个</div>
+        </div>
+      </div>
+
+      <div class="join-row" v-if="(!localOnly &amp;&amp; couple?.memberCount === 1)">
+        <input class="invite-input" :value="(inviteInput)" maxlength="6" placeholder="输入对方的 6 位邀请码" @input="dispatch('updateInviteInput', $event, {})" @keyup.enter="dispatch('confirmJoin', $event, {})" />
+        <div :class="'mini-action mini-action--join ' + (joining ? 'mini-action--disabled' : '')" @click="dispatch('confirmJoin', $event, {})" role="button" aria-label="加入情侣空间" :aria-disabled="(joining)">{{joining ? '绑定中' : '加入'}}</div>
+      </div>
+      <div v-if="(couple?.memberCount === 2)" :class="'relation-action ' + (relationSaving ? 'relation-action--disabled' : '')" @click="dispatch('manageRelationship', $event, {})" role="button">{{couple.role === 'owner' ? '解除情侣关系' : '退出情侣空间'}}</div>
+    </div>
+
+    <div class="memory-band">
+      <span class="memory-label">今日小纸条</span>
+      <span class="memory-copy">生活不一定每天都很浪漫，但可以每天一起认真吃饭。</span>
+    </div>
+
+    <div class="action-list">
+      <button class="action-row" @click="chooseRoleAgain"><span class="action-icon">↔</span><span class="action-copy"><span class="action-title">切换厨房角色</span></span><span class="action-arrow">›</span></button>
+      <div class="action-row" @click="dispatch('goMenu', $event, {})">
+        <div class="action-icon action-icon--red">菜</div>
+        <div class="action-copy">
+          <span class="action-title">今晚吃什么</span>
+          <span class="action-subtitle">回到菜单继续点菜</span>
+        </div>
+        <span class="action-arrow">›</span>
+      </div>
+      <div class="action-row" @click="dispatch('goOrders', $event, {})">
+        <div class="action-icon action-icon--green">单</div>
+        <div class="action-copy">
+          <span class="action-title">我们的订单</span>
+          <span class="action-subtitle">看看饭菜做到哪一步了</span>
+        </div>
+        <span class="action-arrow">›</span>
+      </div>
+      <div v-if="(isAdmin)" class="action-row" @click="dispatch('goAdmin', $event, {})">
+        <div class="action-icon action-icon--gold">管</div>
+        <div class="action-copy">
+          <span class="action-title">管理总览</span>
+          <span class="action-subtitle">查看所有情侣空间的菜单和订单</span>
+        </div>
+        <span class="action-arrow">›</span>
+      </div>
+      <div class="action-row" @click="dispatch('goSettings', $event, {})" aria-label="进入菜品设置">
+        <div class="action-icon action-icon--gray">设</div>
+        <div class="action-copy">
+          <span class="action-title">菜品设置</span>
+          <span class="action-subtitle">添加、修改或删除菜单里的菜品 · {{dishCount}} 道</span>
+        </div>
+        <span class="action-arrow">›</span>
+      </div>
+    </div>
+  </div>
+
+  <div v-if="(profileVisible)" class="profile-mask" @click="dispatch('closeProfileEditor', $event, {})">
+    <div class="profile-panel" @click.stop="dispatch('stopPropagation', $event, {})">
+      <div class="profile-heading">
+        <span class="profile-title">情侣资料</span>
+        <div class="profile-close" @click="dispatch('closeProfileEditor', $event, {})" role="button">×</div>
+      </div>
+      <div class="profile-field">
+        <span class="profile-label">空间名称</span>
+        <input class="profile-input" maxlength="20" :value="(profileForm.spaceName)" placeholder="例如：蕾蕾的小厨房" @input="dispatch('updateProfileField', $event, {field: 'spaceName'})" />
+      </div>
+      <div class="profile-field">
+        <span class="profile-label">我的昵称</span>
+        <input class="profile-input" maxlength="12" :value="(profileForm.nickname)" placeholder="输入你在情侣空间里的昵称" @input="dispatch('updateProfileField', $event, {field: 'nickname'})" />
+      </div>
+      <div class="profile-actions">
+        <div class="profile-cancel" @click="dispatch('closeProfileEditor', $event, {})">取消</div>
+        <div class="profile-save" @click="dispatch('saveProfile', $event, {})">{{profileSaving ? '保存中' : '保存资料'}}</div>
+      </div>
+    </div>
+  </div>
+</div>

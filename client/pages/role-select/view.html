@@ -1,0 +1,45 @@
+<div class="role-page">
+  <img data-fit="cover" class="role-background" src="/images/cart-wallpaper.jpg" />
+  <div class="role-shade"></div>
+
+  <div class="role-content">
+    <div class="role-brand">
+      <span class="brand-name">蕾蕾菜单</span>
+      <span class="role-question">今晚，你想做什么？</span>
+    </div>
+
+    <div class="relation-panel">
+      <span v-if="(coupleLoading)" class="relation-loading">正在确认情侣关系...</span>
+      <span v-else-if="(coupleError)" class="relation-loading relation-loading--error">{{coupleError}}</span>
+      <template v-else>
+        <div class="relation-heading">
+          <span class="relation-space">{{couple.spaceName}}</span>
+          <span :class="'relation-status ' + (couple.memberCount === 2 ? 'relation-status--bound' : 'relation-status--waiting')">
+            {{couple.memberCount === 2 ? '已绑定' : '待绑定'}}
+          </span>
+        </div>
+        <span class="relation-members">{{localOnly ? "本机厨房 · 连接服务器后可邀请另一半" : couple.memberNames}}</span>
+        <div class="relation-meta">
+          <span>{{couple.memberCount}} / 2 人</span>
+          <span v-if="!localOnly" class="relation-invite" @click="dispatch('copyInviteCode', $event, {})">邀请码 {{couple.inviteCode}}</span>
+        </div>
+      </template>
+    </div>
+
+    <div class="role-choices">
+      <div :class="'role-choice role-choice--eat ' + (choosingRole ? 'role-choice--disabled' : '')" @click="dispatch('chooseRole', $event, {role: 'diner'})" role="button" aria-label="我要吃饭">
+        <img data-fit="contain" class="choice-icon" src="/images/tabbar/home-active.png" />
+        <span class="choice-label">我要吃饭</span>
+        <span class="choice-arrow">›</span>
+      </div>
+
+      <div :class="'role-choice role-choice--cook ' + (choosingRole ? 'role-choice--disabled' : '')" @click="dispatch('chooseRole', $event, {role: 'chef'})" role="button" aria-label="我要做饭">
+        <img data-fit="contain" class="choice-icon" src="/images/tabbar/orders-active.png" />
+        <span class="choice-label">我要做饭</span>
+        <span class="choice-arrow">›</span>
+      </div>
+    </div>
+  </div>
+
+  <span class="role-loading" v-if="(choosingRole)">正在准备今晚的小厨房...</span>
+</div>

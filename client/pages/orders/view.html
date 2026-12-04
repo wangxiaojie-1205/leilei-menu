@@ -1,0 +1,84 @@
+<div class="page-shell orders-page">
+  <img data-fit="cover" class="orders-wallpaper" src="/images/cart-wallpaper.jpg" aria-hidden="true" />
+  <div class="orders-wallpaper-shade"></div>
+
+  <div class="orders-page-content">
+    <div class="page-heading">
+      <div class="page-heading-top">
+        <div class="page-heading-copy">
+          <span class="page-title">饭菜正在路上</span>
+          <span class="page-subtitle">每一道菜，都有自己的进度</span>
+        </div>
+        <div :class="'refresh-button ' + (refreshing ? 'refresh-button--loading' : '')" @click="dispatch('manualRefresh', $event, {})" role="button" aria-label="刷新订单">↻</div>
+      </div>
+      <span class="role-badge">本次选择：{{kitchenRoleLabel}}</span>
+    </div>
+
+    <template v-if="(orders.length)">
+      <div class="order-card" v-for="(order, index) in (orders)" :key="order.id">
+      <div class="order-header">
+        <div>
+          <span class="order-number">订单 #{{order.number}}</span>
+          <span class="order-time">{{order.createdAt}} · 下单人：{{order.creatorName || '下单人'}}</span>
+        </div>
+        <span :class="'order-status ' + (order.statusIndex === 3 ? 'order-status--ready' : '')">{{order.status}}</span>
+      </div>
+
+      <div class="progress-track">
+        <div class="stage" v-for="(stage, index) in (order.stages)" :key="stage.label">
+          <div :class="'stage-line ' + (stage.done ? 'stage-line--done' : '')" v-if="(stage.index &gt; 0)"></div>
+          <div :class="'stage-dot ' + (stage.done ? 'stage-dot--done' : '') + ' ' + (stage.current ? 'stage-dot--current' : '')">
+            <span v-if="(stage.done)">✓</span>
+          </div>
+          <span :class="'stage-label ' + (stage.done ? 'stage-label--done' : '')">{{stage.label}}</span>
+        </div>
+      </div>
+
+      <div class="dish-list">
+        <div class="order-dish" v-for="(dish, index) in (order.items)" :key="dish.id">
+          <img data-fit="cover" class="order-dish-image" :src="assetUrl((dish.image))" />
+          <div class="order-dish-copy">
+            <span class="order-dish-name">{{dish.name}}</span>
+            <span class="order-dish-preference">{{dish.preferenceText}}</span>
+            <span v-if="(dish.remark)" class="order-dish-remark">备注：{{dish.remark}}</span>
+          </div>
+          <span class="order-dish-count">× {{dish.quantity}}</span>
+        </div>
+      </div>
+
+      <div class="history-panel" v-if="(order.statusHistory.length)">
+        <span class="history-title">进度记录</span>
+        <div class="history-item" v-for="(history, index) in (order.statusHistory)" :key="history.statusIndex">
+          <div class="history-marker">
+            <div class="history-dot"></div>
+            <div v-if="(history.statusIndex &lt; order.statusHistory.length - 1)" class="history-line"></div>
+          </div>
+          <div class="history-copy">
+            <span class="history-status">{{history.status}}</span>
+            <span class="history-meta">{{history.changedAtText}} · {{history.changedByLabel}}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="order-footer">
+        <div class="order-total">
+          <span class="total-label">共 {{order.dishCount}} 份</span>
+        </div>
+        <div class="order-actions">
+          <div v-if="(order.statusIndex &lt; 3 &amp;&amp; canManageOrders)" :class="'advance-button ' + (advancingOrderId === order.id ? 'advance-button--disabled' : '')" @click="dispatch('advanceOrder', $event, {id: (order.id)})" role="button" aria-label="更新订单进度">{{advancingOrderId === order.id ? '更新中' : '下一步'}}</div>
+          <div v-else-if="(order.statusIndex &lt; 3)" class="waiting-label">等待做饭方更新</div>
+          <div v-else class="ready-label">准备开饭</div>
+          <div v-if="(order.canDelete)" :class="'delete-order-button ' + (deletingOrderId === order.id ? 'delete-order-button--disabled' : '')" @click="dispatch('deleteOrder', $event, {id: (order.id)})" role="button" aria-label="删除订单">{{deletingOrderId === order.id ? '删除中' : '删除订单'}}</div>
+        </div>
+      </div>
+      </div>
+    </template>
+
+    <div v-else class="empty-state">
+      <span class="empty-mark">单</span>
+      <span class="empty-title">还没有订单</span>
+      <span class="empty-copy">选好今晚的菜单，订单进度会出现在这里</span>
+      <button class="secondary-button" @click="dispatch('goMenu', $event, {})">去点菜</button>
+    </div>
+  </div>
+</div>

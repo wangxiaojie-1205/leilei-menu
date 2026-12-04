@@ -1,0 +1,197 @@
+.role-body {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  background: #e9d0aa;
+}
+
+.role-background,
+.role-shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.role-shade {
+  background: linear-gradient(180deg, rgba(30, 27, 24, 0.08) 0%, rgba(30, 27, 24, 0.18) 42%, rgba(30, 27, 24, 0.78) 100%);
+}
+
+.role-content {
+  position: absolute;
+  right: 42rem;
+  bottom: calc(100rem + env(safe-area-inset-bottom));
+  left: 42rem;
+}
+
+.role-brand {
+  margin-bottom: 20rem;
+  color: #ffffff;
+  text-shadow: 0 3rem 12rem rgba(28, 24, 21, 0.46);
+}
+
+.brand-name,
+.role-question {
+  display: block;
+}
+
+.brand-name {
+  font-size: 54rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.role-question {
+  margin-top: 9rem;
+  font-size: 29rem;
+  line-height: 1.5;
+}
+
+.relation-panel {
+  min-height: 118rem;
+  margin-bottom: 22rem;
+  padding: 18rem 22rem;
+  border: 2rem solid rgba(255, 255, 255, 0.54);
+  border-radius: 20rem;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.88);
+  color: #423d38;
+  box-shadow: 0 10rem 28rem rgba(30, 25, 21, 0.16);
+}
+
+.relation-loading {
+  display: block;
+  padding: 25rem 0;
+  color: #716a64;
+  font-size: 24rem;
+  text-align: center;
+}
+
+.relation-loading--error {
+  color: #a85b50;
+}
+
+.relation-heading,
+.relation-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.relation-space {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: #332f2b;
+  font-size: 27rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.relation-status {
+  flex: none;
+  margin-left: 14rem;
+  padding: 5rem 12rem;
+  border-radius: 12rem;
+  font-size: 20rem;
+}
+
+.relation-status--bound {
+  background: #e6f2ed;
+  color: #2e7160;
+}
+
+.relation-status--waiting {
+  background: #fff0e8;
+  color: #b25d48;
+}
+
+.relation-members {
+  display: block;
+  overflow: hidden;
+  margin-top: 8rem;
+  color: #716a64;
+  font-size: 23rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.relation-meta {
+  margin-top: 10rem;
+  color: #918981;
+  font-size: 21rem;
+}
+
+.relation-invite {
+  color: #637cc1;
+}
+
+.role-choices {
+  display: grid;
+  gap: 18rem;
+}
+
+.role-choice {
+  display: flex;
+  align-items: center;
+  height: 104rem;
+  padding: 0 26rem;
+  border: 2rem solid rgba(255, 255, 255, 0.72);
+  border-radius: 22rem;
+  box-sizing: border-box;
+  box-shadow: 0 12rem 30rem rgba(30, 25, 21, 0.2);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.role-choice--eat {
+  background: rgba(255, 250, 246, 0.94);
+  color: #b14f43;
+}
+
+.role-choice--cook {
+  background: rgba(42, 104, 87, 0.95);
+  color: #ffffff;
+}
+
+.role-choice--pressed {
+  opacity: 0.82;
+  transform: scale(0.985);
+}
+
+.role-choice--disabled {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.choice-icon {
+  width: 48rem;
+  height: 48rem;
+  flex: none;
+}
+
+.choice-label {
+  min-width: 0;
+  flex: 1;
+  margin-left: 22rem;
+  font-size: 32rem;
+  font-weight: 700;
+}
+
+.choice-arrow {
+  flex: none;
+  font-size: 50rem;
+  line-height: 1;
+}
+
+.role-loading {
+  position: absolute;
+  right: 0;
+  bottom: calc(42rem + env(safe-area-inset-bottom));
+  left: 0;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 23rem;
+  text-align: center;
+  text-shadow: 0 2rem 8rem rgba(28, 24, 21, 0.5);
+}
