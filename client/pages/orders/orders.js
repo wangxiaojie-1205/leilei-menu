@@ -6,7 +6,6 @@ import {
   deleteCloudOrder
 } from '../../services/cloud-orders.js'
 import { ensureCouple } from '../../services/cloud-couple.js'
-import { checkAdmin } from '../../services/cloud-admin.js'
 const STATUS_LABELS = ['已接单', '准备中', '制作中', '可以开饭']
 const ROLE_LABELS = { chef: '做饭方', diner: '吃饭方', admin: '管理员', legacy: '历史记录' }
 
@@ -46,6 +45,7 @@ function normalizeOrders(storedOrders) {
 
 export default ({
   data: {
+    offerReminder:false,
     orders: [],
     canManageOrders: false,
     kitchenRoleLabel: '正在确认本次选择',
@@ -54,7 +54,12 @@ export default ({
     refreshing: false
   },
 
+  enableReminder() {
+    platform.enableReminders()
+    this.setData({offerReminder:false})
+  },
   onShow() {
+    this.setData({offerReminder:Boolean(platform.getStorageSync('offer-ready-reminder') && window.KitchenAndroid?.canAskForReminders?.())})
     this.loadOrders()
     app.updateCartBadge()
   },
@@ -80,14 +85,8 @@ export default ({
     this.showOrders(cleanOrders)
 
     const couplePromise = ensureCouple()
-    const identityPromise = Promise.all([
-      couplePromise,
-      checkAdmin().catch(() => false)
-    ]).then(([couple, isAdmin]) => {
-      this.setData({
-        canManageOrders: Boolean(isAdmin || (couple && couple.canManageOrders)),
-        kitchenRoleLabel: isAdmin ? '管理员' : ((couple && couple.myKitchenRoleLabel) || '我要吃饭')
-      })
+    const identityPromise = couplePromise.then(couple => {
+      this.setData({canManageOrders: Boolean(couple?.canManageOrders), kitchenRoleLabel:couple?.myKitchenRoleLabel || '我要吃饭'})
     }).catch((error) => {
       console.error('订单身份读取失败', error)
       this.setData({ canManageOrders: false, kitchenRoleLabel: '我要吃饭' })
@@ -130,7 +129,7 @@ export default ({
     const orders = cleanOrders.map((order) => ({
       ...order,
       dishCount: order.items.reduce((total, item) => total + item.quantity, 0),
-      stages: STATUS_LABELS.map((label, index) => ({
+      stages: (order.stagesLabels||STATUS_LABELS).map((label, index) => ({
         label,
         index,
         done: index <= order.statusIndex,
@@ -141,8 +140,8 @@ export default ({
   },
 
   advanceOrder(event) {
-    if (!this.data.canManageOrders || this.data.advancingOrderId) {
-      if (!this.data.canManageOrders) platform.showToast({ title: '只有做饭方或管理员可以更新进度', icon: 'none' })
+    if (this.data.advancingOrderId) {
+      if (!this.data.canManageOrders) platform.showToast({ title: '只有做饭方可以更新进度', icon: 'none' })
       return
     }
     const id = event.currentTarget.dataset.id
@@ -152,7 +151,7 @@ export default ({
     if (orderIndex < 0 || orders[orderIndex].statusIndex >= STATUS_LABELS.length - 1) return
 
     this.setData({ advancingOrderId: id })
-    advanceCloudOrder(id)
+    advanceCloudOrder(id,orders[orderIndex].statusIndex)
       .then(({ order: result, notification }) => {
         orders[orderIndex] = normalizeOrders([result])[0]
         platform.setStorageSync(app.globalData.orderKey, orders)
@@ -187,33 +186,34 @@ export default ({
     if (!id || this.data.deletingOrderId) return
     const order = this.data.orders.find((item) => item.id === id)
     if (!order || !order.canDelete) {
-      platform.showToast({ title: '当前订单不能删除', icon: 'none' })
+      platform.showToast({ title: order?.flowVersion===2?'当前订单不能撤回':'当前订单不能删除', icon: 'none' })
       return
     }
 
     platform.showModal({
-      title: '删除订单',
-      content: '确定删除这个订单吗？菜品会放回购物车，方便重新选择。',
-      confirmText: '删除',
+      title: order.flowVersion===2?'撤回订单':'删除订单',
+      content: order.flowVersion===2?'确认撤回？菜品会放回购物车，订单记录保留。':'确定删除这个订单吗？菜品会放回购物车，方便重新选择。',
+      confirmText: order.flowVersion===2?'撤回':'删除',
       confirmColor: '#b55248',
       success: (result) => {
         if (!result.confirm) return
         this.setData({ deletingOrderId: id })
         deleteCloudOrder(id)
-          .then(({ cartItems }) => {
+          .then(({ cartItems,order:withdrawn }) => {
             const orders = (platform.getStorageSync(app.globalData.orderKey) || []).filter((item) => item.id !== id)
+            if(withdrawn)orders.unshift(withdrawn)
             platform.setStorageSync(app.globalData.orderKey, orders)
             if (Array.isArray(cartItems)) platform.setStorageSync(app.globalData.cartKey, cartItems)
             this.showOrders(normalizeOrders(orders))
             this.setData({ deletingOrderId: '' })
             app.updateCartBadge()
-            platform.showToast({ title: '已删除并放回购物车', icon: 'none' })
+            platform.showToast({ title: withdrawn?'订单已撤回':'已删除并放回购物车', icon: 'none' })
           })
           .catch((error) => {
             console.error('删除订单失败', error)
             this.setData({ deletingOrderId: '' })
             platform.showModal({
-              title: '删除失败',
+              title: order.flowVersion===2?'撤回失败':'删除失败',
               content: error.message || '请检查网络后重试',
               showCancel: false
             })

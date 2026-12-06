@@ -1,0 +1,9 @@
+[Unit]
+Description=Sync the latest published Leilei Menu GitHub Release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/leilei-menu/github.env
+ExecStart=/usr/bin/python3 /opt/leilei-menu/sync_release.py

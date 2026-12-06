@@ -1,0 +1,10 @@
+wwj-leileimenu.duckdns.org {
+    redir /app /app/
+    handle_path /app/* {
+        root * /srv/leilei-menu-app
+        file_server
+    }
+    handle {
+        reverse_proxy 127.0.0.1:8765
+    }
+}

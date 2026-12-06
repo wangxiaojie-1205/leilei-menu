@@ -1,0 +1,20 @@
+[Unit]
+Description=Leilei Menu kitchen
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=leilei-menu
+WorkingDirectory=/opt/leilei-menu/current
+Environment=HOST=127.0.0.1 PORT=8765 DATA_DIR=/var/lib/leilei-menu
+EnvironmentFile=-/etc/leilei-menu/kitchen.env
+ExecStart=/usr/bin/env node server/main.mjs
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

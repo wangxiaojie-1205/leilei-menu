@@ -20,22 +20,7 @@ function rememberSynced() {
   platform.removeStorageSync(PENDING_KEY)
 }
 
-function syncAndGetMenu(localCategories) {
-  let request
-  if (platform.getStorageSync(PENDING_KEY)) {
-    request = callMenu('save', { categories: localCategories })
-  } else if (!platform.getStorageSync(MIGRATION_KEY)) {
-    request = callMenu('migrate', { categories: localCategories })
-  } else {
-    request = callMenu('get').then((categories) => (
-      Array.isArray(categories) && categories.length ? categories : callMenu('migrate', { categories: localCategories })
-    ))
-  }
-  return request.then((categories) => {
-    rememberSynced()
-    return categories
-  })
-}
+function syncAndGetMenu() {return callMenu('get')}
 
 function saveCloudMenu(categories) {
   return callMenu('save', { categories }).then((savedCategories) => {

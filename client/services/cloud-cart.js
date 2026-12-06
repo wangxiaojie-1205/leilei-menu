@@ -20,22 +20,7 @@ function rememberSynced() {
   platform.removeStorageSync(PENDING_KEY)
 }
 
-function syncAndGetCart(localItems) {
-  let request
-  if (platform.getStorageSync(PENDING_KEY)) {
-    request = callCart('save', { items: localItems })
-  } else if (!platform.getStorageSync(MIGRATION_KEY)) {
-    request = callCart('migrate', { items: localItems })
-  } else {
-    request = callCart('get').then((items) => (
-      Array.isArray(items) ? items : callCart('migrate', { items: localItems })
-    ))
-  }
-  return request.then((items) => {
-    rememberSynced()
-    return Array.isArray(items) ? items : []
-  })
-}
+function syncAndGetCart() {return callCart('get').then(items=>items||[])}
 
 function addCloudCartItem(item) {
   return callCart('add', { item }).then((items) => {

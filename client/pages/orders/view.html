@@ -11,7 +11,7 @@
         </div>
         <div :class="'refresh-button ' + (refreshing ? 'refresh-button--loading' : '')" @click="dispatch('manualRefresh', $event, {})" role="button" aria-label="刷新订单">↻</div>
       </div>
-      <span class="role-badge">本次选择：{{kitchenRoleLabel}}</span>
+      <button v-if="offerReminder" class="secondary-button" @click="dispatch('enableReminder',$event,{})">开启开饭提醒</button>
     </div>
 
     <template v-if="(orders.length)">
@@ -38,7 +38,7 @@
         <div class="order-dish" v-for="(dish, index) in (order.items)" :key="dish.id">
           <img data-fit="cover" class="order-dish-image" :src="assetUrl((dish.image))" />
           <div class="order-dish-copy">
-            <span class="order-dish-name">{{dish.name}}</span>
+            <details v-if="dish.recipeSnapshot"><summary>{{dish.name}} · {{dish.recipeSnapshot.name}} ›</summary><p style="white-space:pre-wrap">{{dish.recipeSnapshot.ingredients}}</p><ol><li v-for="(step,i) in dish.recipeSnapshot.steps" :key="i">{{step}}</li></ol></details><button v-else class="order-dish-name recipe-name" @click="openRecipe(dish)">{{dish.name}}<small>当前做法 ›</small></button>
             <span class="order-dish-preference">{{dish.preferenceText}}</span>
             <span v-if="(dish.remark)" class="order-dish-remark">备注：{{dish.remark}}</span>
           </div>
@@ -65,10 +65,10 @@
           <span class="total-label">共 {{order.dishCount}} 份</span>
         </div>
         <div class="order-actions">
-          <div v-if="(order.statusIndex &lt; 3 &amp;&amp; canManageOrders)" :class="'advance-button ' + (advancingOrderId === order.id ? 'advance-button--disabled' : '')" @click="dispatch('advanceOrder', $event, {id: (order.id)})" role="button" aria-label="更新订单进度">{{advancingOrderId === order.id ? '更新中' : '下一步'}}</div>
-          <div v-else-if="(order.statusIndex &lt; 3)" class="waiting-label">等待做饭方更新</div>
-          <div v-else class="ready-label">准备开饭</div>
-          <div v-if="(order.canDelete)" :class="'delete-order-button ' + (deletingOrderId === order.id ? 'delete-order-button--disabled' : '')" @click="dispatch('deleteOrder', $event, {id: (order.id)})" role="button" aria-label="删除订单">{{deletingOrderId === order.id ? '删除中' : '删除订单'}}</div>
+          <div v-if="(order.flowVersion===2 ? order.canAdvance : order.statusIndex &lt; 3 &amp;&amp; canManageOrders)" :class="'advance-button ' + (advancingOrderId === order.id ? 'advance-button--disabled' : '')" @click="dispatch('advanceOrder', $event, {id: (order.id)})" role="button" aria-label="更新订单进度">{{advancingOrderId === order.id ? '更新中' : (order.flowVersion===2 ? ['接单','标记可开饭','确认吃完'][order.statusIndex] : '下一步')}}</div>
+          <div v-else-if="(!order.withdrawn &amp;&amp; order.statusIndex &lt; 3)" class="waiting-label">{{order.flowVersion===2 ? (order.statusIndex===2 ? '等'+(order.creatorName||'点菜方')+'确认吃完' : '等'+(order.cookName||'做饭方')+(order.statusIndex===0?'接单':'标记开饭')) : '等待做饭方更新'}}</div>
+          <div v-else class="ready-label">{{order.status}}</div>
+          <div v-if="(order.canDelete)" :class="'delete-order-button ' + (deletingOrderId === order.id ? 'delete-order-button--disabled' : '')" @click="dispatch('deleteOrder', $event, {id: (order.id)})" role="button" :aria-label="order.flowVersion===2?'撤回订单':'删除订单'">{{deletingOrderId === order.id ? (order.flowVersion===2?'撤回中':'删除中') : (order.flowVersion===2?'撤回订单':'删除订单')}}</div>
         </div>
       </div>
       </div>

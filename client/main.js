@@ -1,23 +1,16 @@
-import platform,{ui,go,back,answer,assetUrl,isNative,endpoint,saveEndpoint,toast} from './platform.js'
+import platform,{ui,go,back,answer,openRecipe,assetUrl,isNative,endpoint,saveEndpoint,toast} from './platform.js'
 import {createApp,h,reactive,ref,toRefs,onMounted,onBeforeUnmount,watch,Fragment} from 'vue'
-import {getDefaultCategories} from './data/menu.js'
-import model0 from './pages/role-select/role-select.js'
-import {render as render0} from './pages/role-select/view.html'
 import model1 from './pages/index/index.js'
 import {render as render1} from './pages/index/view.html'
 import model2 from './pages/cart/cart.js'
 import {render as render2} from './pages/cart/view.html'
 import model3 from './pages/orders/orders.js'
 import {render as render3} from './pages/orders/view.html'
-import model4 from './pages/us/us.js'
-import {render as render4} from './pages/us/view.html'
 import model5 from './pages/menu-manager/menu-manager.js'
 import {render as render5} from './pages/menu-manager/view.html'
-import model6 from './pages/admin/admin.js'
-import {render as render6} from './pages/admin/view.html'
 
-for(const [key,value] of [['leilei_cart',[]],['leilei_orders',[]],['leilei_menu',getDefaultCategories()]])
- if(!Array.isArray(platform.getStorageSync(key)))platform.setStorageSync(key,value)
+import {Login,Profile,Users,Recipe} from './account-pages.js'
+import {boot,native} from './account-session.js'
 const slider={setup(_, {slots}){const current=ref(0);let timer,startX=0
  const children=()=>slots.default().flatMap(v=>v.type===Fragment?v.children:[v]).filter(v=>typeof v.type!=='symbol')
  const slide=d=>{const n=children().length;if(n)current.value=(current.value+d+n)%n}
@@ -46,41 +39,45 @@ function makePage(model,render){
    if(event.currentTarget?.hasAttribute?.('data-group'))detail={value:[...event.currentTarget.querySelectorAll('input:checked')].map(input=>input.value)}
    page[name]({detail,currentTarget:{dataset},target:event.target})
   }
+  if(model===model3)watch(()=>ui.me?.chef,chef=>{
+    state.canManageOrders=!!ui.me && chef===ui.me.id
+    state.kitchenRoleLabel=state.canManageOrders?'我要做饭':'我要吃饭'
+  })
   let touchY=null
   function pullStart(e){touchY=window.scrollY<=0 && !document.querySelector('.editor-mask,.config-mask,.sort-mask,.profile-mask')?e.touches[0].clientY:null}
   function pullEnd(e){if(touchY!==null && e.changedTouches[0].clientY-touchY>85)page.onPullDownRefresh?.();touchY=null}
   onMounted(()=>{page.onLoad?.();page.onShow?.();window.addEventListener('touchstart',pullStart,{passive:true});window.addEventListener('touchend',pullEnd)})
   onBeforeUnmount(()=>{page.onHide?.();page.onUnload?.();window.removeEventListener('touchstart',pullStart);window.removeEventListener('touchend',pullEnd)})
-  return {...toRefs(state),dispatch,assetUrl,localOnly:isNative && !endpoint,chooseRoleAgain:()=>go('role-select')}
+  return {...toRefs(state),dispatch,assetUrl,localOnly:false,openRecipe,manageMenu:()=>go('menu-manager')}
  },render}
 }
-const pages={'role-select':makePage(model0,render0),
-'index':makePage(model1,render1),
-'cart':makePage(model2,render2),
-'orders':makePage(model3,render3),
-'us':makePage(model4,render4),
-'menu-manager':makePage(model5,render5),
-'admin':makePage(model6,render6)}
-const tabs=[['index','首页','home'],['cart','购物车','cart'],['orders','订单','orders'],['us','我们','us']]
+const pages={login:Login,us:Profile,users:Users,recipe:Recipe,
+ index:makePage(model1,render1),cart:makePage(model2,render2),orders:makePage(model3,render3),
+ 'menu-manager':makePage(model5,render5)}
+const tabs=[['index','菜单','home'],['cart','购物车','cart'],['orders','订单','orders'],['us','我的','us']]
 const btn=(label,click,props={})=>h('button',{type:'button',onClick:click,...props},label)
 const application=createApp({setup(){
  const address=ref(endpoint),error=ref('')
- watch(()=>ui.route,id=>{document.getElementById('page-style').href='/styles/'+id+'.css';ui.busy='';window.scrollTo(0,0)},{flush:'sync'})
+ const styleRoute=id=>id==='recipe'?ui.recipe?.from:id
+ watch(()=>styleRoute(ui.route),id=>{
+   const link=document.getElementById('page-style')
+   if(['index','cart','orders','menu-manager'].includes(id))link.href='/styles/'+id+'.css'
+   else link.removeAttribute('href')
+   ui.busy=''
+ },{flush:'sync'})
  return ()=>{const id=ui.route,hasTabs=tabs.some(t=>t[0]===id),modal=ui.dialog
+ const parent=id==='recipe'?ui.recipe.from:id
  return h('div',{id:'screen',class:{'with-tabs':hasTabs}},[
- !hasTabs&&id!=='role-select'?btn('‹  返回',back,{class:'app-back'}):null,
- h(pages[id] || pages['role-select'],{key:id}),
- id==='role-select' && isNative?btn(endpoint?'服务器设置':'连接服务器',()=>{address.value=endpoint;error.value='';ui.serverSettings=true},{class:'service-link'}):null,
- hasTabs?h('nav',{class:'app-tabs','aria-label':'主导航'},tabs.map(([route,label,icon])=>btn([h('span',{class:'tab-ico'},[h('img',{src:'/images/tabbar/'+icon+(id===route?'-active':'')+'.png',alt:''}),route==='cart'&&ui.badge?h('b',ui.badge):null]),label],()=>go(route,true),{class:{current:id===route}}))):null,
+ ['users','menu-manager','recipe'].includes(id)?btn('‹  返回',back,{class:'app-back'}):null,
+ h('div',{key:parent,hidden:id==='recipe'},[pages[parent]?h(pages[parent]):h('p',{class:'account-page'},'正在连接厨房…')]),
+ id==='recipe'?h(Recipe):null,
+ hasTabs?h('nav',{class:'app-tabs','aria-label':'主导航'},tabs.map(([route,label,icon])=>btn([h('span',{class:'tab-ico'},[h('img',{src:'/images/tabbar/'+icon+(id===route?'-active':'')+'.png',alt:''}),route==='cart'&&ui.badge?h('b',ui.badge):null]),h('span',label)],()=>go(route,true),{'aria-label':label,'aria-current':id===route?'page':undefined,class:{current:id===route}}))):null,
  ui.busy?h('div',{class:'busy',role:'status'},ui.busy):null,ui.notice?h('div',{class:'notice',role:'status'},ui.notice):null,
  modal?h('div',{class:'dialog-shade'},h('section',{class:'app-dialog',role:'dialog'},[h('strong',modal.title),h('p',modal.content),h('div',{class:'dialog-actions'},[modal.showCancel!==false?btn(modal.cancelText || '取消',()=>answer(false)):null,btn(modal.confirmText || '确定',()=>answer(true))])])):null,
- ui.serverSettings?h('div',{class:'dialog-shade'},h('section',{class:'app-dialog',role:'dialog'},[h('strong','厨房服务器'),h('p','填写两部手机共用的 HTTPS 地址。留空使用本机厨房，两种模式分别保存数据。'),h('input',{class:'service-input',value:address.value,placeholder:'https://menu.example.com',onInput:e=>address.value=e.target.value}),error.value?h('p',error.value):null,h('div',{class:'dialog-actions'},[btn('取消',()=>ui.serverSettings=false),btn('保存',()=>{try{saveEndpoint(address.value)}catch(e){error.value=e.message}})])])):null
+ ui.serverSettings?h('div',{class:'dialog-shade'},h('section',{class:'app-dialog',role:'dialog'},[h('strong','厨房服务器'),h('p','填写厨房服务的 HTTPS 根地址。电脑预览默认连接本地测试服务。'),h('input',{class:'service-input',value:address.value,placeholder:'https://menu.example.com',onInput:e=>address.value=e.target.value}),error.value?h('p',error.value):null,h('div',{class:'dialog-actions'},[btn('取消',()=>ui.serverSettings=false),native?.usbOrigin?.()?btn('使用 USB 预览',()=>saveEndpoint(native.usbOrigin())):null,btn('保存',()=>{try{saveEndpoint(address.value)}catch(e){error.value=e.message}})])])):null
  ])}
 }})
 application.component('BannerSlider',slider).component('ListPicker',picker).component('SortRow',sortRow)
 application.mount('#app')
 
-// Desktop preview links may open a particular screen without changing the kitchen role.
-if (!isNative && new URLSearchParams(location.search).has('phone-preview') && window.parent !== window && location.hash.startsWith('#/')) {
-  go(location.hash.slice(2), true)
-}
+boot().then(()=>history.replaceState({},'','#/'+ui.route))

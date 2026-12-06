@@ -293,6 +293,7 @@ export function createHandler(db, config, adapters) {
   function serializeOrder(order, requesterOpenid = '', couple = null) {
     const statusIndex = Math.max(0, Math.min(STATUS_LABELS.length - 1, number(order.statusIndex)))
     return {
+      flowVersion: 1,
       id: order.orderId,
       number: order.number,
       createdAt: order.createdAt,

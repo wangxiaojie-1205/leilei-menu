@@ -187,8 +187,8 @@ export default ({
       })
       .catch((error) => {
         console.error('菜单修改云同步失败，已保存在本地', error)
-        markMenuPendingSync()
-        platform.showToast({ title: '已保存，稍后同步', icon: 'none' })
+        platform.showToast({title:error.message || '保存失败，请重试'})
+        this.onShow()
       })
       .then(() => {
         this.menuSaveBusy = false

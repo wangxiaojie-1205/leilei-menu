@@ -60,6 +60,7 @@ export function createHandler(db, config, adapters) {
       categoryId: text(item.categoryId, 30),
       category: text(item.category, 30),
       image: text(item.image, 200),
+      recipeId:text(item.recipeId,60),recipeName:text(item.recipeName,60),
       spiceId: text(item.spiceId || 'default', 20),
       spiceLabel: text(item.spiceLabel || '默认', 20),
       avoidIds: list(item.avoidIds),

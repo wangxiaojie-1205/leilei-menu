@@ -1,21 +1,16 @@
 const app = platform.app
 import { normalizeDishPresentation } from '../../data/menu.js'
-import {
-  createCloudOrder,
-  markOrdersPendingMigration
-} from '../../services/cloud-orders.js'
+import { createCloudOrder } from '../../services/cloud-orders.js'
 import { ensureCouple } from '../../services/cloud-couple.js'
-import { requestOrderReadySubscription } from '../../services/subscribe-messages.js'
+
 import {
   syncAndGetCart,
-  saveCloudCart,
   removeCloudCartItems,
-  changeCloudCartQuantity,
-  hasPendingCartSync,
-  markCartPendingSync
+  changeCloudCartQuantity
 } from '../../services/cloud-cart.js'
 
 let cartSaveQueue = Promise.resolve()
+let needsReview = false
 
 function normalizeCartItem(item) {
   const { price, ...itemWithoutPrice } = item
@@ -64,14 +59,13 @@ export default ({
   },
 
   persistCart(items, mutation) {
-    const cleanItems = items.map(({ checked, ...item }) => item)
     cartSaveQueue = cartSaveQueue
       .catch(() => {})
       .then(() => ensureCouple())
-      .then(() => (hasPendingCartSync() ? saveCloudCart(cleanItems) : mutation()))
+      .then(() => mutation())
       .catch((error) => {
-        console.error('购物车修改云同步失败，已保存在本地', error)
-        markCartPendingSync()
+        platform.showToast({title:error.message || '购物车修改失败'})
+        needsReview = true
       })
     return cartSaveQueue
   },
@@ -114,7 +108,7 @@ export default ({
     const cart = this.data.cart.map((item) => ({ ...item }))
     const itemIndex = cart.findIndex((item) => item.id === id)
 
-    if (itemIndex < 0) return
+    if (this.data.submitting || itemIndex < 0) return
 
     cart[itemIndex].quantity += Number(delta)
     if (cart[itemIndex].quantity <= 0) {
@@ -135,7 +129,7 @@ export default ({
       confirmText: '移出',
       confirmColor: '#e65f4f',
       success: (result) => {
-        if (!result.confirm) return
+        if (this.data.submitting || !result.confirm) return
         const cart = this.data.cart.filter((item) => item.id !== id)
         platform.setStorageSync(app.globalData.cartKey, cart.map(({ checked, ...item }) => item))
         this.setData({ cart }, () => this.loadCart())
@@ -172,7 +166,7 @@ export default ({
     const remainingCart = this.data.cart.filter((item) => !this.data.selectedIds.includes(item.id))
     const now = new Date()
     const order = {
-      id: `order_${now.getTime()}`,
+      id: crypto.randomUUID(),
       number: String(now.getTime()).slice(-8),
       createdAt: this.formatDate(now),
       statusIndex: 0,
@@ -180,23 +174,31 @@ export default ({
       items: selectedItems
     }
 
+    const key=JSON.stringify(selectedItems)
+    const pending=platform.getStorageSync("pending-checkout")
+    if(pending?.key===key)order.id=pending.id
+    platform.setStorageSync("pending-checkout",{key,id:order.id})
     this.setData({ submitting: true })
-    requestOrderReadySubscription()
-      .then((subscription) => this.showSubscriptionNotice(subscription))
-      .then(() => {
-        platform.showLoading({ title: '正在下单', mask: true })
-        return cartSaveQueue
-      })
-      .catch(() => {})
+    platform.showLoading({title:'正在下单',mask:true})
+    return cartSaveQueue.then(async () => {
+      if (!needsReview) return
+      let latest
+      try { latest = await syncAndGetCart() }
+      catch { throw Error('购物车尚未同步，请恢复连接后核对') }
+      platform.setStorageSync(app.globalData.cartKey, latest)
+      this.loadCart()
+      app.updateCartBadge()
+      needsReview = false
+      throw Error('购物车修改失败，已刷新，请核对后提交')
+    })
       .then(() => createCloudOrder(order))
-      .then(({ order: cloudOrder, notification }) => (
-        this.finishOrder(cloudOrder, remainingCart, true, notification)
+      .then(({ order: cloudOrder, cartItems, notification }) => (
+        this.finishOrder(cloudOrder, cartItems || remainingCart, true, notification)
       ))
       .catch((error) => {
-        console.error('云端下单失败，订单已转为本地暂存', error)
-        markOrdersPendingMigration()
-        markCartPendingSync()
-        this.finishOrder(order, remainingCart, false, null)
+        platform.hideLoading()
+        this.setData({submitting:false})
+        platform.showModal({title:'下单失败',content:error.message,showCancel:false})
       })
   },
 
@@ -213,6 +215,7 @@ export default ({
   },
 
   finishOrder(order, remainingCart, cloudSynced, notification) {
+    platform.removeStorageSync("pending-checkout")
     const orders = platform.getStorageSync(app.globalData.orderKey) || []
     if (!orders.some((item) => item.id === order.id)) orders.unshift(order)
 
@@ -226,23 +229,8 @@ export default ({
     }, () => this.refreshSummary())
     app.updateCartBadge()
 
-    if (!platform.localOnly && cloudSynced && notification && !notification.sent) {
-      platform.showModal({
-        title: '下单成功，提醒未送达',
-        content: notification.message || '新订单提醒发送失败，请让做饭方打开订单页查看',
-        showCancel: false,
-        complete: () => platform.switchTab({ url: '/pages/orders/orders' })
-      })
-      return
-    }
-
-    const successWithNotice = cloudSynced && notification && notification.sent
-    platform.showToast({
-      title: successWithNotice ? '已下单，提醒已保存' : (cloudSynced ? '下单成功' : '已暂存，稍后同步'),
-      icon: cloudSynced ? 'success' : 'none',
-      duration: cloudSynced ? 1200 : 1800
-    })
-
+    platform.setStorageSync('offer-ready-reminder', true)
+    platform.showToast({title:'订单已创建',icon:'success'})
     setTimeout(() => {
       platform.switchTab({ url: '/pages/orders/orders' })
     }, cloudSynced ? 1200 : 1800)

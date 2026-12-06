@@ -1,0 +1,21 @@
+<section class="account-page"><p class="kicker">制作方法</p><h1>{{dish.name}}</h1>
+  <p v-if="error" role="alert">{{error}}</p>
+  <template v-if="ready && !editor">
+    <div v-if="!versions.length" class="account-card"><p>这道菜还没有做法</p><button class="primary" @click="edit()">添加第一种做法</button></div>
+    <article v-for="v in versions" :key="v.id" class="account-card">
+      <h2>{{v.name}}</h2><template v-if="v.ingredients"><h3>食材和用量</h3><p class="preserve">{{v.ingredients}}</p></template>
+      <h3>制作步骤</h3><ol><li v-for="(step,i) in v.steps" :key="i">{{step}}</li></ol>
+      <div class="recipe-tools"><button @click="edit(v)">编辑</button><button :disabled="busy" @click="del(v)">删除</button></div>
+    </article>
+    <button v-if="versions.length" class="account-link" @click="edit()">新增版本</button>
+  </template>
+  <form v-if="editor" class="account-card" @submit.prevent="save">
+    <label>版本名称<input v-model.trim="editor.name" maxlength="60" required></label>
+    <label>食材和用量（选填）<textarea v-model="editor.ingredients" maxlength="4000" rows="3" placeholder="例如：鸡翅 8 个、生姜 3 片"></textarea></label>
+    <div v-for="(step,i) in editor.steps" :key="i" class="step-edit"><label>步骤 {{i+1}}<textarea v-model="editor.steps[i]" rows="2" maxlength="2000" required></textarea></label>
+      <div class="recipe-tools"><button type="button" :disabled="i===0" @click="move(i,-1)">上移</button><button type="button" :disabled="i===editor.steps.length-1" @click="move(i,1)">下移</button><button type="button" :disabled="editor.steps.length===1" @click="editor.steps.splice(i,1)">移除</button></div>
+    </div>
+    <button type="button" @click="editor.steps.push('')">添加步骤</button>
+    <button class="primary" :disabled="busy">保存做法</button><button type="button" data-back-dismiss @click="editor=null">取消编辑</button>
+  </form>
+</section>

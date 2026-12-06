@@ -1,0 +1,5 @@
+<section class="home-actions">
+  <button :disabled="busy" @click="select('diner')"><img src="/images/tabbar/home-active.png" alt="">我要吃饭<span aria-hidden="true">›</span></button>
+  <button :disabled="busy" @click="select('chef')"><img src="/images/tabbar/orders-active.png" alt="">我要做饭<span aria-hidden="true">›</span></button>
+  <p v-if="error" role="alert">{{error}}</p>
+</section>

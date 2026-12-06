@@ -46,7 +46,7 @@
     <span class="admin-empty-copy">点击右上角新增一道吧</span>
   </div>
 
-  <div v-if="(editorVisible)" class="editor-mask" @click="dispatch('closeEditor', $event, {})">
+  <div v-if="(editorVisible)" data-back-dismiss class="editor-mask" @click="dispatch('closeEditor', $event, {})">
     <div class="editor-panel" @click.stop="dispatch('stopPropagation', $event, {})">
       <div class="editor-heading">
         <span class="editor-title">{{editorTitle}}</span>
@@ -103,7 +103,7 @@
     </div>
   </div>
 
-  <div v-if="(sortVisible)" class="sort-mask" @click="dispatch('closeSort', $event, {})">
+  <div v-if="(sortVisible)" data-back-dismiss class="sort-mask" @click="dispatch('closeSort', $event, {})">
     <div class="sort-panel" @click.stop="dispatch('stopPropagation', $event, {})">
       <div class="sort-heading">
         <div>

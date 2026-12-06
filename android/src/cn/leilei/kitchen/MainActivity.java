@@ -24,10 +24,16 @@ public final class MainActivity extends Activity {
         public void run() { ReminderJob.poll(MainActivity.this, null); clock.postDelayed(this, 10000); }
     };
     private boolean waitingForPermission;
+    private String bundleOrigin() {
+        String usb = ReleaseConfig.USB_ORIGIN;
+        return !usb.isEmpty() && usb.equals(getSharedPreferences("kitchen",0).getString("endpoint","")) ? usb : APP;
+    }
     private final class Bridge {
-        @JavascriptInterface public String endpoint() {return getSharedPreferences("kitchen",0).getString("endpoint","");}
+        @JavascriptInterface public String appOrigin() {return bundleOrigin();}
+        @JavascriptInterface public String endpoint() {return getSharedPreferences("kitchen",0).getString("endpoint",ReleaseConfig.UPDATE_ORIGIN);}
+        @JavascriptInterface public String usbOrigin() {return ReleaseConfig.USB_ORIGIN;}
         @JavascriptInterface public void setEndpoint(String value) {
-            if (!value.isEmpty()) {
+            if (!value.isEmpty() && !value.equals(ReleaseConfig.USB_ORIGIN)) {
                 Uri uri=Uri.parse(value);
                 if (!"https".equals(uri.getScheme()) || uri.getHost()==null || uri.getUserInfo()!=null || !value.equals("https://"+uri.getAuthority())) return;
             }
@@ -36,12 +42,23 @@ public final class MainActivity extends Activity {
                 runOnUiThread(()->Updater.check(MainActivity.this));
             }
         }
+        @JavascriptInterface public void clearReminders() {
+            synchronized(ReminderJob.class) {
+                getSharedPreferences("kitchen",0).edit().remove("token").remove("cursor").apply();
+                getSystemService(JobScheduler.class).cancel(21);
+                getSystemService(NotificationManager.class).cancelAll();
+            }
+        }
+        @JavascriptInterface public boolean canAskForReminders() {
+            return Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED
+                && (!getSharedPreferences("kitchen",0).getBoolean("askedReminder",false) || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS));
+        }
         @JavascriptInterface public void enableReminders(String token) {
             if (endpoint().isEmpty() || !token.matches("[0-9a-f]{64}")) return;
-            getSharedPreferences("kitchen",0).edit().putString("token",token).apply();
+            getSharedPreferences("kitchen",0).edit().putString("endpoint",endpoint()).putString("token",token).apply();
             runOnUiThread(()->{
                 if (Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
-                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},41);
+                    { getSharedPreferences("kitchen",0).edit().putBoolean("askedReminder",true).apply(); requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},41); }
                 JobScheduler jobs=getSystemService(JobScheduler.class);
                 if(jobs.getPendingJob(21)==null) jobs.schedule(new JobInfo.Builder(21,new ComponentName(MainActivity.this,ReminderJob.class))
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15*60*1000L).build());
@@ -51,6 +68,11 @@ public final class MainActivity extends Activity {
     }
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        SharedPreferences prefs=getSharedPreferences("kitchen",0);
+        if (!prefs.getBoolean("accountAuth",false)) {
+            new Bridge().clearReminders();
+            prefs.edit().putBoolean("accountAuth",true).apply();
+        }
         web=new WebView(this);setContentView(web);
         web.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i.consumeSystemWindowInsets();});
         web.setBackgroundColor(Color.rgb(255,250,247));
@@ -59,11 +81,18 @@ public final class MainActivity extends Activity {
         web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.addJavascriptInterface(new Bridge(),"KitchenAndroid");
         web.setWebViewClient(new WebViewClient(){
-            public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return !APP.equals(req.getUrl().getScheme()+"://"+req.getUrl().getAuthority());}
+            public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
+                Uri uri=req.getUrl();
+                return !bundleOrigin().equals(uri.getScheme()+"://"+uri.getAuthority()) || !"/".equals(uri.getPath());
+            }
             public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
                 Uri uri=req.getUrl();
-                if(!APP.equals(uri.getScheme()+"://"+uri.getAuthority())) return null;
+                if(!bundleOrigin().equals(uri.getScheme()+"://"+uri.getAuthority())) return null;
                 String path=uri.getPath();
+                // With USB forwarding the bundled page and its API share a loopback origin.
+                // Only data requests reach the forwarded port. Documents and scripts stay in the APK.
+                if (!APP.equals(bundleOrigin()) && path!=null && (path.startsWith("/api/") || path.startsWith("/dish-images/")))
+                    return req.isForMainFrame() ? missing() : null;
                 if("/".equals(path)) path="/index.html";
                 if(path==null || path.contains("..") || path.contains("\\"))return missing();
                 try{
@@ -84,7 +113,7 @@ public final class MainActivity extends Activity {
                 try{startActivityForResult(intent,7);}catch(ActivityNotFoundException e){picker.onReceiveValue(null);picker=null;}return true;
             }
         });
-        web.loadUrl(APP+"/");Updater.check(this);
+        web.loadUrl(bundleOrigin()+"/");Updater.check(this);
     }
     protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);
         if(request==7 && picker!=null){picker.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);picker=null;}}

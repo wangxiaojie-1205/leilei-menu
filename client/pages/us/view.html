@@ -100,7 +100,7 @@
     </div>
   </div>
 
-  <div v-if="(profileVisible)" class="profile-mask" @click="dispatch('closeProfileEditor', $event, {})">
+  <div v-if="(profileVisible)" data-back-dismiss class="profile-mask" @click="dispatch('closeProfileEditor', $event, {})">
     <div class="profile-panel" @click.stop="dispatch('stopPropagation', $event, {})">
       <div class="profile-heading">
         <span class="profile-title">情侣资料</span>

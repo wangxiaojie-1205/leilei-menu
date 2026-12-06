@@ -1,0 +1,13 @@
+<section class="account-page"><h1>用户管理</h1>
+  <form class="account-card" @submit.prevent="create"><h2>创建用户</h2>
+    <label>显示名称<input v-model.trim="form.name" maxlength="32" required></label>
+    <label>登录账号<input v-model.trim="form.login" maxlength="48" autocomplete="off" required></label>
+    <label>密码<input v-model="form.password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+    <label>性别（选填）<input v-model.trim="form.gender" maxlength="12"></label>
+    <button class="primary" :disabled="busy">创建用户</button>
+  </form>
+  <p v-if="error" role="alert">{{error}}</p>
+  <section class="account-card"><h2>账号列表</h2><div v-for="u in list" :key="u.id" class="account-row"><span>{{u.name}} · {{u.login}}</span><small v-if="u.admin">超级管理员</small><small v-else-if="u.disabled">已停用</small><template v-else><button @click="edit(u)">重置密码</button><button @click="disable(u)">停用</button></template></div></section>
+  <form v-if="reset" class="account-card" @submit.prevent="savePassword"><label>{{reset.name}} 的新密码<input v-model="nextPassword" type="password" minlength="8" required autocomplete="new-password"></label>
+    <button class="primary" :disabled="busy">保存新密码</button><button type="button" @click="reset=null">取消</button></form>
+</section>

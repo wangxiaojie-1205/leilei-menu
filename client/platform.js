@@ -1,74 +1,66 @@
-import {reactive} from 'vue'
-import {createKitchen} from '../domain/engine.js'
-const native=window.KitchenAndroid
-export const endpoint=native ? native.endpoint() : location.origin
-const prefix='leilei:'+(endpoint || 'device')+':'
-const read=key=>JSON.parse(localStorage.getItem(prefix+key) || 'null')
-const write=(key,value)=>localStorage.setItem(prefix+key,JSON.stringify(value))
-export const ui=reactive({route:'role-select',badge:'',notice:'',busy:'',dialog:null,serverSettings:false})
+import {native,ui,endpoint,read,write,remove,enableReminders,request,post,refreshMe,assetUrl,saveEndpoint} from './account-session.js'
+export {ui,endpoint,request,assetUrl,saveEndpoint}
 const dialogQueue=[]
-let toastTimer, sessionPromise, notifyCursor=read('cursor') || ''
-const app={globalData:{entryRoleSelected:false,cartKey:'leilei_cart',orderKey:'leilei_orders',menuKey:'leilei_menu'},
- updateCartBadge(){const n=(read('leilei_cart') || []).reduce((sum,i)=>sum+i.quantity,0);ui.badge=n>99?'99+':n?String(n):''}}
-const storage={read:()=>read('device-db') || {},write:state=>write('device-db',state)}
+let toastTimer
 const localPics=new Map()
-const localUser=read('user-id')||crypto.randomUUID();write('user-id',localUser)
-const localKitchen=createKitchen(storage,{},file=>{
- if(!read('pic:'+file))throw Error('图片读取失败')
-})
-async function session(){
- if(read('session'))return read('session')
- sessionPromise ||= fetch(endpoint+'/api/session',{method:'POST'}).then(async r=>{
-  if(!r.ok)throw Error('无法连接服务器');const value=await r.json();write('session',value);return value
- }).finally(()=>{sessionPromise=null})
- return sessionPromise
+const app={globalData:{entryRoleSelected:true,cartKey:'leilei_cart',orderKey:'leilei_orders',menuKey:'leilei_menu'},
+ updateCartBadge(){const n=(read('leilei_cart')||[]).reduce((sum,i)=>sum+i.quantity,0);ui.badge=n>99?'99+':n?String(n):''}}
+const routes=['index','cart','orders','us','menu-manager','users','recipe']
+export function go(next){
+ if(!ui.me || !routes.includes(next) || (next==='users'&&!ui.me.admin))return
+ ui.route=next
+ const nested=!native && next!=='index'
+ if(nested && !history.state?.kitchenPage)history.pushState({kitchenPage:true},'','#/'+next)
+ else history.replaceState(history.state||{},'','#/'+next)
+ window.scrollTo(0,0)
 }
-export async function request(path,options={}){
- const {token}=await session()
- const res=await fetch(endpoint+path,{...options,headers:{Authorization:'Bearer '+token,...options.headers},signal:AbortSignal.timeout(15000)})
- const result=await res.json()
- if(!res.ok)throw Error(result.message || '服务器暂不可用')
- return result
+export function openRecipe(dish){
+ ui.recipe={id:dish.dishId||dish.id,name:dish.name,from:ui.route,scroll:window.scrollY}
+ go('recipe')
 }
-export function assetUrl(file){
- if(!file?.startsWith('/dish-images/'))return file?.startsWith('/images/') ? file : undefined
- return endpoint?endpoint+file:read('pic:'+file)
-}
-function routeTo(next,replace=false){
- if(!['role-select','index','cart','orders','us','menu-manager','admin'].includes(next))return
- const hash='#/'+next
- if(location.hash!==hash)history[replace?'replaceState':'pushState']({},'',hash)
- ui.route=next;ui.dialog=null;window.scrollTo(0,0)
-}
-export function go(next,replace=false){routeTo(next,replace)}
 export function back(){
  if(ui.dialog){answer(false);return true}
  if(ui.serverSettings){ui.serverSettings=false;return true}
- if(['admin','menu-manager'].includes(ui.route)){go('us',true);return true}
- if(ui.route!=='role-select'){go('role-select',true);return true}
+ const overlay=document.querySelector('#screen [data-back-dismiss]')
+ if(overlay){overlay.click();return true}
+ if(ui.route==='recipe'){
+   const {from,scroll}=ui.recipe;go(from);ui.recipe=null
+   requestAnimationFrame(()=>window.scrollTo(0,scroll));return true
+ }
+ if(ui.route==='users'){go('us');return true}
+ if(ui.route==='menu-manager'){go('index');return true}
+ if(ui.me && ui.route!=='index'){go('index');return true}
  return false
 }
 window.kitchenBack=back
-window.addEventListener('popstate',()=>{ui.route=app.globalData.entryRoleSelected?(location.hash.slice(2)||'role-select'):'role-select'})
-function navigate({url,success},replace){routeTo(url.split('/').pop(),replace);success?.()}
+window.addEventListener('popstate',()=>{
+ if(!native && back() && ui.me && ui.route!=='index' && !history.state?.kitchenPage)
+   history.pushState({kitchenPage:true},'','#/'+ui.route)
+})
+window.addEventListener('keydown',e=>{if(e.key==='Escape' && back())e.preventDefault()})
+function navigate({url,success}){go(url.split('/').pop());success?.()}
 function showModal(options){dialogQueue.push(options);if(!ui.dialog)ui.dialog=dialogQueue.shift()}
 export function answer(confirm){const options=ui.dialog;if(!options)return;ui.dialog=null
  const result={confirm,cancel:!confirm};options.success?.(result);options.complete?.(result)
  if(!ui.dialog)ui.dialog=dialogQueue.shift() || null}
 export function toast(title,duration=2000){clearTimeout(toastTimer);ui.notice=title;toastTimer=setTimeout(()=>ui.notice='',duration)}
+
+let checking=false
 async function checkEvents(){
- if(document.hidden || (endpoint && (!read('session') || native))) return
- try{let events
- if(endpoint)({events}=await request('/api/events?after='+encodeURIComponent(notifyCursor)))
- else {const all=(storage.read().notifications || []).filter(n=>n.user===localUser);events=all.slice(all.findIndex(n=>n._id===notifyCursor)+1).map(n=>({id:n._id,message:n.message}))}
- for(const event of events){notifyCursor=event.id;write('cursor',notifyCursor);toast(event.message,3500)}}catch{}
+ if(document.hidden||!ui.me||checking)return
+ checking=true
+ try{
+   await refreshMe()
+   if(!native){
+     const key='menu-events:'+endpoint+':'+ui.me.id+':'+ui.me.kitchen
+     const {events}=await request('/api/events?after='+encodeURIComponent(sessionStorage.getItem(key)||''))
+     for(const event of events){sessionStorage.setItem(key,event.id);toast(event.message,3500)}
+   }
+ }catch{}finally{checking=false}
 }
 setInterval(checkEvents,5000)
-export function saveEndpoint(value){
- let url=''
- if(value.trim()){const u=new URL(value);if(u.protocol!=='https:' || u.username || u.password || u.pathname!=='/' || u.search || u.hash)throw Error('请输入服务的 HTTPS 根地址');url=u.origin}
- native.setEndpoint(url);location.replace('/')
-}
+window.addEventListener('focus',checkEvents)
+document.addEventListener('visibilitychange',checkEvents)
 export const isNative=!!native
 function picturePicker(options){
  const input=document.createElement('input');input.type='file';input.accept='image/*'
@@ -88,26 +80,18 @@ function picturePicker(options){
  };input.click()
 }
 const platform={
- app,localOnly:!!native && !endpoint,getStorageSync:read,setStorageSync:write,removeStorageSync:k=>localStorage.removeItem(prefix+k),
+ app,localOnly:false,getStorageSync:read,setStorageSync:write,removeStorageSync:remove,
  getWindowInfo:()=>({statusBarHeight:0,windowWidth:innerWidth}),
  switchTab:opts=>navigate(opts,true),navigateTo:opts=>navigate(opts,false),reLaunch:opts=>navigate(opts,true),
  setClipboardData:async({data,success})=>{try{await navigator.clipboard.writeText(data);success?.()}catch{showModal({title:'邀请码',content:data,showCancel:false})}},
  showModal,showToast:({title,duration})=>toast(title,duration),showLoading:({title})=>ui.busy=title,hideLoading:()=>ui.busy='',
  stopPullDownRefresh(){},chooseMedia:picturePicker,
- enableReminders(){if(native&&endpoint)session().then(({token})=>native.enableReminders(token)).catch(()=>{})},
+ enableReminders,
  cloud:{
- async callFunction({name,data}){
- const result=endpoint?await request('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}):await localKitchen.dispatch(name,JSON.parse(JSON.stringify(data)),localUser)
- return {result}
- },
+ async callFunction({name,data}){return {result:await post(name,data)}},
  async uploadFile({filePath}){const blob=localPics.get(filePath);localPics.delete(filePath);if(!blob)throw Error('请选择图片')
- if(endpoint)return request('/api/images',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob})
- const fileID='/dish-images/'+crypto.randomUUID()+'.jpg'
- const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)})
- write('pic:'+fileID,data);return {fileID}
- },
- async deleteFile({fileList}){if(endpoint)return request('/api/images/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fileList})})
- const docs=JSON.stringify(storage.read());for(const f of fileList)if(!docs.includes(f))localStorage.removeItem(prefix+'pic:'+f)}
+ return request('/api/images',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob})},
+ deleteFile:({fileList})=>post('images/remove',{fileList})
  }}
 globalThis.platform=platform
 export default platform

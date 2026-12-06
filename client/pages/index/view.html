@@ -3,7 +3,7 @@
     <div class="brand-row">
       <span class="brand-mark">🍽</span>
       <span class="brand-name">蕾蕾菜单</span>
-      <span class="chef-icon">🧑‍🍳</span>
+      <button class="menu-manage" @click="manageMenu">菜品管理</button>
     </div>
   </div>
 
@@ -47,7 +47,7 @@
               <span class="signature-tag">招牌</span>
             </div>
             <div class="dish-info">
-              <span class="dish-name">{{dish.name}}</span>
+              <button class="dish-name recipe-name" @click.stop="openRecipe(dish)">{{dish.name}}<small>做法 ›</small></button>
               <span class="dish-description">{{dish.description}}</span>
               <div class="dish-bottom">
                 <div class="taste-list">
@@ -62,7 +62,7 @@
     </template>
   </div>
 
-  <div v-if="(configVisible)" class="config-mask" @click="dispatch('closeDishConfig', $event, {})" @touchmove.stop="dispatch('stopPropagation', $event, {})">
+  <div v-if="(configVisible)" data-back-dismiss class="config-mask" @click="dispatch('closeDishConfig', $event, {})" @touchmove.stop="dispatch('stopPropagation', $event, {})">
     <div class="config-panel" @click.stop="dispatch('stopPropagation', $event, {})">
       <div class="config-handle"></div>
       <div class="config-dish">
@@ -100,7 +100,7 @@
 
       <div class="config-section">
         <div class="config-section-heading">
-          <span class="config-section-title">备注</span>
+          <label v-if="recipes.length">做法 <select :value="recipeId" @change="dispatch('chooseRecipe',$event,{})"><option value="">不指定</option><option v-for="r in recipes" :key="r.id" :value="r.id">{{r.name}}</option></select></label><span class="config-section-title">备注</span>
           <span class="optional-mark">可选</span>
         </div>
         <input class="remark-input" :value="(remark)" maxlength="40" placeholder="例如：少油一点、汤多一点" @input="dispatch('updateRemark', $event, {})" />

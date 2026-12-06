@@ -9,10 +9,10 @@ import java.util.*;
 import org.json.*;
 final class Updater {
     static void check(MainActivity a){
-        String origin=a.getSharedPreferences("kitchen",0).getString("endpoint","");
-        if(origin.isEmpty())return;
+        String origin=ReleaseConfig.UPDATE_ORIGIN.isEmpty() ? a.getSharedPreferences("kitchen",0).getString("endpoint","") : ReleaseConfig.UPDATE_ORIGIN;
+        if(origin.isEmpty() || !origin.startsWith("https://"))return;
         new Thread(()->{try{
-            JSONObject release=Network.json(origin+"/release.json","");
+            JSONObject release=Network.json(origin+"/app/version.json","");
             int version=release.getInt("versionCode");
             PackageInfo current=a.getPackageManager().getPackageInfo(a.getPackageName(),PackageManager.GET_SIGNATURES);
             if(version<=current.getLongVersionCode())return;

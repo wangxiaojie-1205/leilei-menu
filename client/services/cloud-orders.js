@@ -22,42 +22,18 @@ function callOrders(action, data = {}) {
   return callOrdersResult(action, data).then((result) => result.data)
 }
 
-function ensureOrdersMigrated(localOrders) {
-  if (platform.getStorageSync(MIGRATION_KEY)) return Promise.resolve()
-
-  const orders = Array.isArray(localOrders) ? localOrders : []
-  if (orders.length === 0) {
-    platform.setStorageSync(MIGRATION_KEY, true)
-    return Promise.resolve()
-  }
-
-  if (!migrationPromise) {
-    migrationPromise = callOrders('migrate', { orders })
-      .then(() => {
-        platform.setStorageSync(MIGRATION_KEY, true)
-      })
-      .catch((error) => {
-        migrationPromise = null
-        throw error
-      })
-  }
-  return migrationPromise
-}
-
-function syncAndListOrders(localOrders) {
-  return ensureOrdersMigrated(localOrders).then(() => callOrders('list'))
-}
+function syncAndListOrders() {return callOrders('list')}
 
 function createCloudOrder(order) {
   return callOrdersResult('create', { order }).then((result) => ({
-    order: result.data,
+    order: result.data,cartItems:result.cartItems,
     notification: result.notification || null
   }))
 }
 
-function advanceCloudOrder(orderId) {
-  return callOrdersResult('advance', { orderId }).then((result) => ({
-    order: result.data,
+function advanceCloudOrder(orderId,expectedStatus) {
+  return callOrdersResult('advance', { orderId,expectedStatus }).then((result) => ({
+    order: result.data,cartItems:result.cartItems,
     notification: result.notification || null
   }))
 }

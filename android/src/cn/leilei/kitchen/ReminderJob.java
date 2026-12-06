@@ -13,7 +13,7 @@ public final class ReminderJob extends JobService {
     static void poll(Context context,Runnable done){
         SharedPreferences prefs=context.getSharedPreferences("kitchen",0);
         String server=prefs.getString("endpoint",""),token=prefs.getString("token","");
-        if(server.isEmpty() || token.isEmpty() || (Build.VERSION.SDK_INT>=33 && context.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) || !active.compareAndSet(false,true)){
+        if(!prefs.getBoolean("accountAuth",false) || server.isEmpty() || token.isEmpty() || (Build.VERSION.SDK_INT>=33 && context.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) || !active.compareAndSet(false,true)){
             if(done!=null)done.run();return;
         }
         new Thread(()->{try{
@@ -23,12 +23,14 @@ public final class ReminderJob extends JobService {
             nm.createNotificationChannel(new NotificationChannel("orders","订单和开饭提醒",NotificationManager.IMPORTANCE_DEFAULT));
             for(int i=0;i<events.length();i++){
                 JSONObject event=events.getJSONObject(i);
+                synchronized(ReminderJob.class){
                 if(!server.equals(prefs.getString("endpoint","")) || !token.equals(prefs.getString("token","")))break;
                 String id=event.getString("id");
                 PendingIntent open=PendingIntent.getActivity(context,0,new Intent(context,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
                 nm.notify(id,1,new Notification.Builder(context,"orders").setSmallIcon(android.R.drawable.ic_dialog_info)
                     .setContentTitle("蕾蕾菜单").setContentText(event.getString("message")).setAutoCancel(true).setContentIntent(open).build());
                 prefs.edit().putString("cursor",id).apply();
+                }
             }
         }catch(Exception e){android.util.Log.w("Kitchen","提醒暂不可用",e);}finally{active.set(false);if(done!=null)done.run();}}).start();
     }

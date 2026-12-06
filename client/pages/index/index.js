@@ -1,10 +1,10 @@
+import {post} from '../../account-session.js'
 import { getCategories, saveCategories, buildMenuCategories } from '../../data/menu.js'
 import { ensureCouple } from '../../services/cloud-couple.js'
 import { syncAndGetMenu } from '../../services/cloud-menu.js'
 import {
   syncAndGetCart,
-  addCloudCartItem,
-  markCartPendingSync
+  addCloudCartItem
 } from '../../services/cloud-cart.js'
 
 const app = platform.app
@@ -73,7 +73,7 @@ export default ({
     categories: initialCategories,
     activeCategory: initialActiveCategory.id,
     activeCategoryData: initialActiveCategory,
-    configVisible: false,
+    recipes:[],recipeId:'',configVisible: false,
     selectedDish: null,
     selectedSpiceId: 'default',
     preferenceOptional: false,
@@ -161,7 +161,7 @@ export default ({
     const currentCategory = this.data.categories.find((category) => category.id === this.data.activeCategory)
     const preferenceOptional = OPTIONAL_PREFERENCE_CATEGORIES.includes(dish.categoryId)
     this.setData({
-      configVisible: true,
+      recipes:[],recipeId:'',configVisible: true,
       selectedDish: {
         ...dish,
         category: dish.category || (currentCategory ? currentCategory.title : '')
@@ -171,8 +171,12 @@ export default ({
       avoidOptions: createAvoidOptions(),
       remark: ''
     })
+    post('recipes',{action:'get',dish:dish.id}).then(r=>{
+      if(this.data.selectedDish?.id===dish.id)this.setData({recipes:r.versions})
+    }).catch(e=>platform.showToast({title:e.message}))
   },
 
+  chooseRecipe(e){this.setData({recipeId:e.detail.value})},
   closeDishConfig() {
     this.setData({ configVisible: false, selectedDish: null })
   },
@@ -221,7 +225,8 @@ export default ({
     const avoidLabels = selectedAvoids.map((option) => option.label)
     const remark = this.data.remark.trim()
     const remarkSuffix = remark ? `_r${hashText(remark)}` : ''
-    const cartItemId = `${dish.id}_${selectedSpice.id}_${avoidIds.join('_') || 'default'}${remarkSuffix}`
+    const recipe=this.data.recipes.find(v=>v.id===this.data.recipeId)
+    const cartItemId = (recipe?recipe.id+"|":"")+`${dish.id}_${selectedSpice.id}_${avoidIds.join('_') || 'default'}${remarkSuffix}`
     const cart = platform.getStorageSync(app.globalData.cartKey) || []
     const itemIndex = cart.findIndex((item) => item.id === cartItemId)
 
@@ -232,7 +237,7 @@ export default ({
     } else {
       cartItem = {
         ...dish,
-        id: cartItemId,
+        id: cartItemId,recipeId:recipe?.id||"",recipeName:recipe?.name||"",
         dishId: dish.id,
         spiceId: selectedSpice.id,
         spiceLabel: selectedSpice.label,
@@ -245,24 +250,18 @@ export default ({
       cart.push(cartItem)
     }
 
-    platform.setStorageSync(app.globalData.cartKey, cart)
-    app.updateCartBadge()
-    this.setData({ configVisible: false, selectedDish: null })
-    platform.showToast({
-      title: '已加入购物车',
-      icon: 'success',
-      duration: 1000
-    })
-
+    if(this.adding)return
+    this.adding=true
     ensureCouple()
       .then(() => addCloudCartItem(cartItem))
       .then((cloudCart) => {
         platform.setStorageSync(app.globalData.cartKey, cloudCart)
         app.updateCartBadge()
+        this.closeDishConfig()
+        platform.showToast({title:'已加入购物车'})
       })
       .catch((error) => {
-        console.error('加购云同步失败，已保存在本地', error)
-        markCartPendingSync()
-      })
+        platform.showToast({title:error.message || '加购失败'})
+      }).finally(()=>{this.adding=false})
   }
 })

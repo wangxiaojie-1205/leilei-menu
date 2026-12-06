@@ -1,0 +1,18 @@
+services:
+  kitchen:
+    image: node:24-bookworm-slim
+    working_dir: /app
+    command: ["node", "server/main.mjs"]
+    restart: unless-stopped
+    env_file:
+      - path: /etc/leilei-menu/kitchen.env
+        required: false
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8765"
+      DATA_DIR: /data
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ./payload:/app:ro
+      - /var/lib/leilei-menu:/data

@@ -8,34 +8,102 @@
   <style>
     :root { background: #ebe9e5; }
     body { margin: 0; }
-    iframe {
+    .device {
       position: fixed;
-      left: 50%;
       top: 50%;
+      left: 50%;
       width: 375px;
       height: 812px;
-      border: 0;
+      display: grid;
+      grid-template-rows: 24px minmax(0, 1fr) 24px;
+      overflow: hidden;
       border-radius: 24px;
       background: #fffaf7;
       box-shadow: 0 0 0 2px #655f58, 0 10px 32px #40392e26;
       transform: translate(-50%, -50%) scale(var(--scale, 1));
     }
+    .status-bar, .gesture-bar {
+      display: flex;
+      align-items: center;
+      background: #faf9f6;
+      color: #252525;
+      user-select: none;
+    }
+    .status-bar {
+      justify-content: space-between;
+      padding: 0 19px;
+      font: 500 13px/1 Roboto, "Segoe UI", sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .indicators { display: flex; align-items: center; gap: 4px; }
+    .wifi {
+      width: 15px; height: 12px;
+      background: repeating-radial-gradient(circle at 50% 100%, currentColor 0 2px, transparent 2.4px 3.6px);
+      clip-path: polygon(50% 100%, 0 27%, 20% 7%, 50% 0, 80% 7%, 100% 27%);
+    }
+    .signal {
+      width: 12px; height: 11px; background: currentColor;
+      clip-path: polygon(0 100%, 100% 0, 100% 100%);
+    }
+    .battery {
+      position: relative; box-sizing: border-box; width: 16px; height: 9px;
+      border: 1px solid currentColor; border-radius: 2px; margin: 0 2px;
+    }
+    .battery::before {
+      content: ""; position: absolute; inset: 1px; transform-origin: left;
+      transform: scaleX(.86); background: currentColor;
+    }
+    .battery::after {
+      content: ""; position: absolute; top: 2px; right: -3px;
+      width: 2px; height: 3px; background: currentColor; border-radius: 0 1px 1px 0;
+    }
+    #phone { display: block; width: 100%; height: 100%; border: 0; }
+    .gesture-bar { justify-content: center; }
+    .gesture-bar::after {
+      content: ""; width: 100px; height: 4px; border-radius: 4px; background: currentColor;
+    }
     @media (pointer: coarse) and (max-width: 600px) {
-      iframe { inset: 0; width: 100%; height: 100dvh; transform: none; border-radius: 0; box-shadow: none; }
+      .device {
+        inset: 0; width: 100%; height: 100dvh; transform: none;
+        grid-template-rows: minmax(0, 1fr); border-radius: 0; box-shadow: none;
+      }
+      .status-bar, .gesture-bar { display: none; }
     }
   </style>
 </head>
 <body>
-  <iframe id="phone" title="蕾蕾菜单手机预览"></iframe>
+  <div class="device">
+    <div class="status-bar" title="模拟安卓状态栏：本地时间，示例信号和电量">
+      <time id="clock"></time>
+      <span class="indicators" role="img" aria-label="模拟 Wi-Fi、移动信号和 86% 电量">
+        <span class="wifi"></span><span class="signal"></span><span class="battery"></span><span>86%</span>
+      </span>
+    </div>
+    <iframe id="phone" title="蕾蕾菜单手机预览"></iframe>
+    <div class="gesture-bar" aria-hidden="true"></div>
+  </div>
   <script>
+    const device = document.querySelector('.device');
+    const clock = document.getElementById('clock');
     const phone = document.getElementById('phone');
+    const timeFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    function updateClock() {
+      const now = new Date();
+      clock.textContent = timeFormat.format(now);
+      setTimeout(updateClock, 60000 - now.getTime() % 60000);
+    }
     function fitPhone() {
       const scale = Math.min(1, (innerWidth - 32) / 375, (innerHeight - 32) / 812);
-      phone.style.setProperty('--scale', Math.max(0, scale));
+      device.style.setProperty('--scale', Math.max(0, scale));
     }
+    updateClock();
     fitPhone();
     addEventListener('resize', fitPhone);
-    phone.src = '/?phone-preview=1' + location.hash;
+    phone.addEventListener('load', () => {
+      if (phone.contentDocument) phone.contentDocument.documentElement.style.scrollbarWidth = 'none';
+    });
+    const mode = new URLSearchParams(location.search).get('mode');
+    phone.src = '/?phone-preview=1' + (mode === 'local' ? '&mode=local' : '') + location.hash;
   </script>
 </body>
 </html>

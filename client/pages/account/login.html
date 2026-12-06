@@ -1,0 +1,11 @@
+<section class="account-page login-page">
+  <header><img src="/images/tabbar/home-active.png" alt=""><h1>蕾蕾菜单</h1></header>
+  <form class="account-card" @submit.prevent="submit">
+    <h2>登录厨房</h2>
+    <label>登录账号<input v-model="form.login" required autocomplete="username" autocapitalize="none"></label>
+    <label>密码<input v-model="form.password" type="password" required autocomplete="current-password"></label>
+    <p v-if="error" role="alert">{{error}}</p>
+    <button class="primary" :disabled="busy">登录</button>
+  </form>
+  <button class="text-button" @click="settings">连接设置</button>
+</section>

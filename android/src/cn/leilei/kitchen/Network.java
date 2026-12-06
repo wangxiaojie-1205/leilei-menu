@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 import org.json.*;
 final class Network {
     static HttpURLConnection open(String url) throws IOException{
-        if(!url.startsWith("https://"))throw new IOException("需要 HTTPS");
+        if(!url.startsWith("https://") && (ReleaseConfig.USB_ORIGIN.isEmpty() || !url.startsWith(ReleaseConfig.USB_ORIGIN+"/")))throw new IOException("需要 HTTPS");
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(8000);c.setReadTimeout(20000);return c;
     }

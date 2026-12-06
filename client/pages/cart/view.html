@@ -19,7 +19,7 @@
               <span class="remove-button" @click.stop="dispatch('removeItem', $event, {id: (item.id)})">删除</span>
             </div>
             <span class="cart-category">{{item.category}}</span>
-            <span class="cart-preference">{{item.preferenceText}}</span>
+            <span class="cart-preference">{{item.preferenceText}}{{item.recipeName ? " · "+item.recipeName : ""}}</span>
             <span v-if="(item.remark)" class="cart-remark">备注：{{item.remark}}</span>
             <div class="cart-row cart-row--bottom">
               <div class="stepper">

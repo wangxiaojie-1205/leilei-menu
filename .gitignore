@@ -4,6 +4,7 @@ dist/
 .local/
 android/build/
 android/.gradle/
+__pycache__/
 *.keystore
 *.jks
 .env

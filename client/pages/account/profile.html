@@ -1,0 +1,14 @@
+<section v-if="ui.me" class="account-page">
+  <h1>我的</h1>
+  <section class="account-card"><h2>厨房分工</h2><div class="recipe-tools"><button :disabled="busy" @click="select('diner')">我要吃饭</button><button :disabled="busy" @click="select('chef')">我要做饭</button></div></section>
+  <section class="account-card"><h2>{{ui.me.name}}</h2><p>登录账号　{{ui.me.login}}</p>
+    <div class="account-row"><span>我的邀请码 <strong>{{ui.me.invite}}</strong></span><button @click="copy">复制</button></div>
+  </section>
+  <section class="account-card"><h2>{{ui.me.partner?'已配对':'未配对'}}</h2>
+    <template v-if="ui.me.partner"><p>我的搭档　{{ui.me.partner.name}}</p><button :disabled="busy" @click="leave">解除配对</button></template>
+    <form v-else @submit.prevent="pair"><label>输入对方的邀请码<input v-model.trim="invite" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required></label><button :disabled="busy" class="primary">查找搭档</button></form>
+  </section>
+  <p v-if="error" role="alert">{{error}}</p>
+  <button v-if="ui.me.admin" class="account-link" @click="users">用户管理<span aria-hidden="true">›</span></button>
+  <button class="account-link" :disabled="busy" @click="exit">退出登录</button>
+</section>
