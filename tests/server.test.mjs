@@ -227,7 +227,10 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
   assert.equal((await ok('cart',b,{action:'get'})).data.find(i=>i.id==='conflict').quantity,2)
   const retry={action:'create',order:{id:'withdraw',items:[{...pending,quantity:2}]}}
   const eventCount=(await ok('events',b)).events.length
-  await ok('orders',a,retry);await ok('orders',a,retry)
+  const stale={...retry,order:{...retry.order,items:[{...retry.order.items[0],avoidIds:['garlic']}]}}
+  assert.match((await ok('orders',a,stale)).message,/购物车已变化/)
+  const withdrawnNumber=Number((await ok('orders',a,retry)).data.number)
+  assert.equal(Number((await ok('orders',a,retry)).data.number),withdrawnNumber)
   assert.equal((await ok('events',b)).events.length,eventCount+1)
   for(let i=0;i<2;i++)assert.equal((await ok('orders',a,{action:'delete',orderId:'withdraw'})).data.order.withdrawn,true)
   assert.equal((await ok('cart',a,{action:'get'})).data.find(i=>i.id==='conflict').quantity,2)
@@ -240,6 +243,11 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
   assert.ok(!(await ok('orders',a,{action:'list'})).data.some(o=>o.id==='withdraw'))
   assert.equal((await ok('orders',a,retry)).ok,false)
   assert.equal((await ok('cart',a,{action:'get'})).data.find(i=>i.id==='conflict').quantity,2)
+  const next={...retry,order:{...retry.order,id:'after-expiry'}}
+  const [one,two]=await Promise.all([ok('orders',a,next),ok('orders',a,next)])
+  assert.equal(Number(one.data.number),withdrawnNumber+1)
+  assert.equal(one.data.number,two.data.number)
+  await ok('orders',a,{action:'delete',orderId:next.order.id})
   const sharedMenu=(await ok('dishes',b,{action:'get'})).data;sharedMenu[0].dishes.shift()
   await ok('dishes',b,{action:'save',categories:sharedMenu})
   assert.equal((await http('recipes',b,{dish,action:'get'})).status,404)

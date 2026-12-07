@@ -1,4 +1,14 @@
-﻿import {randomUUID} from 'node:crypto'
+import {randomUUID} from 'node:crypto'
+function lastNumber(records){
+  return (records.orders||[]).reduce((max,order)=>{
+    const n=Number(order.number)
+    return /^\d+$/.test(String(order.number)) && Number.isSafeInteger(n)?Math.max(max,n):max
+  },records.lastOrderNumber??0)
+}
+function sameAvoids(a,b){
+  const ids=value=>JSON.stringify([...new Set(value??[])].sort())
+  return ids(a)===ids(b)
+}
 export function purgeWithdrawn(db,now=Date.now()){
   for(const {owner,records} of db.prepare('SELECT owner,records FROM kitchens WHERE instr(records,?)>0').all('"withdrawn":true')){
     const data=JSON.parse(records)
@@ -10,6 +20,7 @@ export function purgeWithdrawn(db,now=Date.now()){
     if(!expired.length)continue
     const ids=new Set(expired.map(o=>o.orderId))
     data.withdrawnIds=[...new Set([...(data.withdrawnIds||[]),...ids])]
+    data.lastOrderNumber=lastNumber(data)
     data.orders=data.orders.filter(o=>!ids.has(o.orderId))
     db.prepare('UPDATE kitchens SET records=? WHERE owner=?').run(JSON.stringify(data),owner)
   }
@@ -46,7 +57,12 @@ export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...it
     return legacy()
   }
   const history=(role)=>order.statusHistory.push({status:order.status,statusIndex:order.statusIndex,changedAtMs:Date.now(),changedByRole:role,changedById:a.id})
-  const notify=(user,message)=>{if(user!==a.id)(records.notifications||=[]).push({_id:randomUUID(),time:Date.now(),user,message})}
+  const notifyAndSave=(user,message)=>{
+    const event=user!==a.id?{_id:randomUUID(),time:Date.now(),user,message}:null
+    if(event)(records.notifications||=[]).push(event)
+    storage.write(records)
+    if(event)console.info('reminder saved',event._id,event.time,'order',order.orderId,'recipient',user)
+  }
   if(input.action==='create'){
     if(records.withdrawnIds?.includes(id))throw Error('该订单已撤回')
     if(order && order.createdBy!==a.id)throw Error('单号已被使用')
@@ -55,18 +71,18 @@ export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...it
       if(typeof id!=='string'||!id||id.length>60||!Array.isArray(selected)||!selected.length||selected.length>50||new Set(selected.map(i=>i.id)).size!==selected.length)throw Error('订单内容不完整')
       const frozen=selected.map(w=>{
         const line=items.find(i=>i.id===w.id)
-        if(!line||!Number.isInteger(w.quantity)||w.quantity<1||w.quantity>line.quantity||line.quantity!==(w.expectedQuantity??w.quantity)||['name','dishId','remark','spiceId','recipeId','image'].some(k=>w[k]!==undefined && w[k]!==line[k]))throw Error('购物车已变化，请刷新并重新确认')
+        if(!line||!sameAvoids(w.avoidIds,line.avoidIds)||!Number.isInteger(w.quantity)||w.quantity<1||w.quantity>line.quantity||line.quantity!==(w.expectedQuantity??w.quantity)||['name','dishId','remark','spiceId','recipeId','image'].some(k=>w[k]!==undefined && w[k]!==line[k]))throw Error('购物车已变化，请刷新并重新确认')
         return {...snapshot(line),quantity:w.quantity}
       })
       const couple=records.couples[0],cookId=(a.id===couple.ownerOpenid?couple.partnerOpenid:couple.ownerOpenid)||a.id
-      const now=Date.now(), used=new Set(rows.map(row=>String(row.number)))
-      let sequence=rows.length+1
-      while(used.has(String(sequence).padStart(6,"0")))sequence++
+      const now=Date.now(),sequence=lastNumber(records)+1
+      if(!Number.isSafeInteger(sequence))throw Error('厨房单号超出范围')
+      records.lastOrderNumber=sequence
       order={flowVersion:2,orderId:id,coupleId:a.active,createdBy:a.id,creatorName:a.name,cookId,cookName:(cookId===couple.ownerOpenid?couple.ownerNickname:couple.partnerNickname)||a.name,number:String(sequence).padStart(6,'0'),createdAt:new Date(now).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,16),createdAtMs:now,statusIndex:0,status:stages[0],statusHistory:[],items:frozen}
       history('diner');rows.push(order);records.orders=rows
       for(const line of frozen)items.find(i=>i.id===line.id).quantity-=line.quantity
       cart.items=items.filter(i=>i.quantity>0)
-      notify(cookId,'有新订单待接单');storage.write(records)
+      notifyAndSave(cookId,'有新订单待接单')
     }
     return {ok:true,data:present(order,a.id),cartItems:cart?.items||[]}
   }
@@ -78,7 +94,7 @@ export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...it
     if(order.withdrawn||order.statusIndex<expected)throw Error('订单状态已变化')
     if(order.statusIndex===expected){
       order.status=stages[++order.statusIndex];history(expected===2 && a.id===order.createdBy?'diner':'chef')
-      notify(a.id===order.createdBy?order.cookId:order.createdBy,order.status);storage.write(records)
+      notifyAndSave(a.id===order.createdBy?order.cookId:order.createdBy,order.status)
     }
     return {ok:true,data:present(order,a.id)}
   }
@@ -91,7 +107,7 @@ export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...it
         else {const {recipeSnapshot,...line}=bought;items.push(line)}
       }
       if(!cart)(records.cart_items||=[]).push(document)
-      order.withdrawnAtMs=Date.now();order.withdrawn=true;order.status='已撤回';history('diner');notify(order.cookId,order.status);storage.write(records)
+      order.withdrawnAtMs=Date.now();order.withdrawn=true;order.status='已撤回';history('diner');notifyAndSave(order.cookId,order.status)
     }
     return {ok:true,data:{orderId:id,cartItems:items,order:present(order,a.id)}}
   }

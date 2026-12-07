@@ -50,7 +50,9 @@ export function makeApi(db,dir){
       const cursor=new URL(req.url,'http://localhost').searchParams.get('after')||''
       const events=(storage.read().notifications||[]).filter(e=>e.user===a.id)
       const at=events.findIndex(e=>e._id===cursor)
-      return {events:events.slice(at+1,at+101).map(e=>({id:e._id,message:e.message,time:e.time}))}
+      const page=events.slice(at+1,at+101)
+      if(page.length)console.info('reminder fetched',Date.now(),page.map(e=>e._id).join(','))
+      return {events:page.map(e=>({id:e._id,message:e.message,time:e.time}))}
     }
     if(req.headers['x-kitchen-id']!==a.active){
       if(path==='/api/pair' && data.action==='join' && profile(db,a).partner?.id===data.target)return profile(db,a)
