@@ -1,4 +1,12 @@
-<div class="page-shell cart-page">
+<div v-if="review" class="page-shell account-page">
+  <h2>确认订单</h2>
+  <article class="cart-item" v-for="line in review.items" :key="line.id"><div>
+    <strong>{{line.name}} × {{line.quantity}}</strong><p>{{line.preferenceText}}</p>
+    <p v-if="line.recipeName">做法：{{line.recipeName}}</p><p v-if="line.remark">备注：{{line.remark}}</p>
+  </div></article><p>共 {{review.items.reduce((n,i)=>n+i.quantity,0)}} 份</p>
+  <button :disabled="submitting || unknown" @click="dispatch('cancelReview',$event,{})">返回修改</button>
+  <button class="order-button" :disabled="submitting" @click="dispatch('confirmOrder',$event,{})">{{unknown?'重试':'确认下单'}}</button>
+</div><div v-else class="page-shell cart-page">
   <img data-fit="cover" class="cart-wallpaper" src="/images/cart-wallpaper.jpg" aria-hidden="true" />
   <div class="cart-wallpaper-shade"></div>
 

@@ -29,6 +29,11 @@ public final class MainActivity extends Activity {
         return !usb.isEmpty() && usb.equals(getSharedPreferences("kitchen",0).getString("endpoint","")) ? usb : APP;
     }
     private final class Bridge {
+        @JavascriptInterface public String installedVersion(){
+            try{android.content.pm.PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),0);return p.versionName+" (build "+p.getLongVersionCode()+")";}catch(Exception e){return "未知版本";}
+        }
+        @JavascriptInterface public void checkUpdate(){runOnUiThread(()->Updater.check(MainActivity.this,true));}
+        @JavascriptInterface public boolean notificationGranted(){return Build.VERSION.SDK_INT<33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;}
         @JavascriptInterface public String appOrigin() {return bundleOrigin();}
         @JavascriptInterface public String endpoint() {return getSharedPreferences("kitchen",0).getString("endpoint",ReleaseConfig.UPDATE_ORIGIN);}
         @JavascriptInterface public String usbOrigin() {return ReleaseConfig.USB_ORIGIN;}
@@ -73,8 +78,11 @@ public final class MainActivity extends Activity {
             new Bridge().clearReminders();
             prefs.edit().putBoolean("accountAuth",true).apply();
         }
-        web=new WebView(this);setContentView(web);
-        web.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i.consumeSystemWindowInsets();});
+        web=new WebView(this);
+        android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
+        frame.addView(web);setContentView(frame);
+        if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
+        frame.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i.consumeSystemWindowInsets();});
         web.setBackgroundColor(Color.rgb(255,250,247));
         web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);

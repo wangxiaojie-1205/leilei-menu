@@ -67,10 +67,16 @@ with tempfile.TemporaryDirectory(prefix="kitchen-apk-") as tmp:
         tree = ET.parse(manifest)
         xml_dir = res.parent / "xml"
         xml_dir.mkdir()
+        trust=""
+        if origin=="https://localhost:9443":
+            raw=res.parent/"raw"
+            raw.mkdir()
+            shutil.copyfile(ROOT/".local/update-lab/cert.pem",raw/"update_lab.pem")
+            trust='<domain-config><domain>localhost</domain><trust-anchors><certificates src="@raw/update_lab"/></trust-anchors></domain-config>'
         (xml_dir / "preview_network.xml").write_text(
             '<network-security-config><base-config cleartextTrafficPermitted="false"/>'
             '<domain-config cleartextTrafficPermitted="true"><domain>127.0.0.1</domain></domain-config>'
-            '</network-security-config>', encoding="utf-8")
+            + trust + '</network-security-config>', encoding="utf-8")
         tree.getroot().find("application").set("{http://schemas.android.com/apk/res/android}networkSecurityConfig", "@xml/preview_network")
         packed_manifest = build / "AndroidManifest.xml"
         tree.write(packed_manifest, encoding="utf-8", xml_declaration=True)

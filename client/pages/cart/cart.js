@@ -10,6 +10,7 @@ import {
 } from '../../services/cloud-cart.js'
 
 let cartSaveQueue = Promise.resolve()
+let revision=0
 let needsReview = false
 
 function normalizeCartItem(item) {
@@ -39,26 +40,35 @@ export default ({
     cart: [],
     selectedIds: [],
     selectedCount: 0,
-    allSelected: false,
+    allSelected: false,review:null,unknown:false,
     submitting: false
   },
 
   onShow() {
     this.loadCart()
     app.updateCartBadge()
-    ensureCouple()
+    return this.onPullDownRefresh()
+  },
+  async onPullDownRefresh(){
+    if(this.data.submitting || this.data.review)return
+    const seen=++revision
+    await cartSaveQueue
+    return ensureCouple()
       .then(() => syncAndGetCart(platform.getStorageSync(app.globalData.cartKey) || []))
       .then((cloudCart) => {
+        if(seen!==revision)return
+        needsReview=false
         platform.setStorageSync(app.globalData.cartKey, cloudCart)
         this.loadCart()
         app.updateCartBadge()
       })
       .catch((error) => {
-        console.error('购物车云同步失败，继续使用本地缓存', error)
+        platform.showToast({title:'刷新失败，请下拉重试'})
       })
   },
 
   persistCart(items, mutation) {
+    revision++
     cartSaveQueue = cartSaveQueue
       .catch(() => {})
       .then(() => ensureCouple())
@@ -178,6 +188,7 @@ export default ({
     const pending=platform.getStorageSync("pending-checkout")
     if(pending?.key===key)order.id=pending.id
     platform.setStorageSync("pending-checkout",{key,id:order.id})
+    revision++
     this.setData({ submitting: true })
     platform.showLoading({title:'正在下单',mask:true})
     return cartSaveQueue.then(async () => {
@@ -191,14 +202,25 @@ export default ({
       needsReview = false
       throw Error('购物车修改失败，已刷新，请核对后提交')
     })
-      .then(() => createCloudOrder(order))
+      .then(()=>{platform.hideLoading();this.setData({review:order,submitting:false,unknown:false})})
+      .catch(error=>{platform.hideLoading();this.setData({submitting:false});platform.showModal({title:'请核对购物车',content:error.message,showCancel:false})})
+  },
+  cancelReview(){if(!this.data.submitting && !this.data.unknown)this.setData({review:null})},
+  confirmOrder(){
+    if(this.data.submitting || !this.data.review)return
+    const order=this.data.review
+    this.setData({submitting:true})
+    return createCloudOrder(order)
       .then(({ order: cloudOrder, cartItems, notification }) => (
-        this.finishOrder(cloudOrder, cartItems || remainingCart, true, notification)
+        this.finishOrder(cloudOrder, cartItems || [], true, notification)
       ))
       .catch((error) => {
         platform.hideLoading()
         this.setData({submitting:false})
-        platform.showModal({title:'下单失败',content:error.message,showCancel:false})
+        const unknown=['TypeError','TimeoutError','AbortError'].includes(error.name)
+        this.setData({unknown,review:unknown?order:null})
+        if(!unknown)this.onPullDownRefresh()
+        platform.showModal({title:'下单提示',content:unknown?'暂未确认下单结果，请重试':error.message,showCancel:false})
       })
   },
 
@@ -223,7 +245,7 @@ export default ({
     platform.setStorageSync(app.globalData.cartKey, remainingCart.map(({ checked, ...item }) => item))
     platform.hideLoading()
     this.setData({
-      cart: remainingCart,
+      review:null,unknown:false,cart: remainingCart,
       selectedIds: [],
       submitting: false
     }, () => this.refreshSummary())

@@ -37,7 +37,7 @@ export async function refreshMe(){
 }
 export async function boot(){
   if(token){
-    try{await refreshMe();ui.route='index';return}
+    try{await refreshMe();if(native?.notificationGranted?.())enableReminders();ui.route='index';return}
     catch(e){ui.notice=e.message;setTimeout(()=>ui.notice='',4000)}
   }
   native?.clearReminders();ui.route='login'

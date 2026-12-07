@@ -42,7 +42,7 @@ export const Profile={render:profileView,setup(){
     if(!await confirm('解除与'+me.partner.name+'的配对？','加入的一方将回到原个人厨房，原菜单、做法、购物车和订单都保留。共享期间的数据留在当前厨房。'))return
     await post('pair',{action:'leave',partner:me.partner.id});contextChanged()
   })
-  return {...action,select,ui,invite,pair,leave,users:()=>go('users'),copy:()=>platform.setClipboardData({data:ui.me.invite,success:()=>toast('邀请码已复制')}),
+  return {...action,installedVersion:window.KitchenAndroid?.installedVersion?.(),checkUpdate:()=>window.KitchenAndroid?.checkUpdate(),select,ui,invite,pair,leave,users:()=>go('users'),copy:()=>platform.setClipboardData({data:ui.me.invite,success:()=>toast('邀请码已复制')}),
     exit:()=>action.run(async()=>{if(await confirm('退出登录','退出当前设备上的账号？'))await signOut()})}
 }}
 export const Users={render:usersView,setup(){

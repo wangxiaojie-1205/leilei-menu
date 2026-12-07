@@ -153,11 +153,22 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
           await page.unroute('**/api/cart')
           await phone.getByLabel('增加数量').click()
           await phone.getByRole('button',{name:'下单',exact:true}).click()
+          let lost=true
+          await page.route('**/api/orders',async route=>{
+            if(lost && route.request().postDataJSON()?.action==='create'){
+              lost=false;await route.fetch();return route.abort()
+            }
+            return route.continue()
+          })
+          await phone.getByRole('button',{name:'确认下单',exact:true}).click()
+          await phone.getByText('暂未确认下单结果，请重试').waitFor({timeout:5000})
+          await phone.getByRole('button',{name:'确定'}).click()
+          await phone.getByRole('button',{name:'重试',exact:true}).click()
           await phone.getByText('订单已创建',{exact:true}).waitFor({timeout:5000})
-          assert.equal(creates,1)
-          const pending=(await ok('orders',a,{action:'list'})).data.find(o=>o.statusIndex===0 && o.id!=='shared')
+          assert.equal(creates,2)
+          const newOrders=(await ok('orders',a,{action:'list'})).data.filter(o=>o.statusIndex===0 && o.id!=='shared');assert.equal(newOrders.length,1);const pending=newOrders[0]
           await ok('orders',a,{action:'delete',orderId:pending.id})
-          await ok('cart',a,{action:'remove',itemIds:[item.id]})
+          assert.equal((await ok('cart',a,{action:'get'})).data.find(i=>i.id===item.id).quantity,2);await ok('cart',a,{action:'remove',itemIds:[item.id]})
         }
         await page.close()
       }
@@ -170,8 +181,8 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
     const actor=i===3?a:b
     if(i===3)assert.equal((await http('pair',b,{action:'leave',partner:a.id})).status,409)
     const before=(await ok('events',i===3?b:a)).events.length
-    assert.equal((await ok('orders',actor,cmd)).data.statusIndex,i)
-    assert.equal((await ok('orders',actor,cmd)).data.statusIndex,i)
+    const results=await Promise.all([ok('orders',actor,cmd),ok('orders',i===3?b:actor,cmd)])
+    for(const r of results)assert.equal(r.data.statusIndex,i)
     assert.equal((await ok('events',i===3?b:a)).events.length,before+1)
   }
   await ok('cart',b,{action:'add',item})
@@ -220,10 +231,19 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
   assert.equal((await ok('events',b)).events.length,eventCount+1)
   for(let i=0;i<2;i++)assert.equal((await ok('orders',a,{action:'delete',orderId:'withdraw'})).data.order.withdrawn,true)
   assert.equal((await ok('cart',a,{action:'get'})).data.find(i=>i.id==='conflict').quantity,2)
+  await stop()
+  const aged=new DatabaseSync(join(dir,'kitchen.sqlite'))
+  const state=JSON.parse(aged.prepare('SELECT records FROM kitchens WHERE owner=?').get(b.id).records)
+  state.orders.find(o=>o.orderId==='withdraw').withdrawnAtMs=Date.now()-600001
+  aged.prepare('UPDATE kitchens SET records=? WHERE owner=?').run(JSON.stringify(state),b.id)
+  aged.close();await start()
+  assert.ok(!(await ok('orders',a,{action:'list'})).data.some(o=>o.id==='withdraw'))
+  assert.equal((await ok('orders',a,retry)).ok,false)
+  assert.equal((await ok('cart',a,{action:'get'})).data.find(i=>i.id==='conflict').quantity,2)
   const sharedMenu=(await ok('dishes',b,{action:'get'})).data;sharedMenu[0].dishes.shift()
   await ok('dishes',b,{action:'save',categories:sharedMenu})
   assert.equal((await http('recipes',b,{dish,action:'get'})).status,404)
-  assert.equal((await ok('orders',b,{action:'list'})).data[0].items[0].name,'鸡翅')
+  assert.ok((await ok('orders',b,{action:'list'})).data.some(o=>o.items[0].name==='鸡翅'))
   await ok('pair',b,{action:'leave',partner:a.id})
   assert.equal((await http('cart',a,{action:'get'})).status,409)
   assert.equal((await signin('a')).kitchen,personal)

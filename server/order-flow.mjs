@@ -1,4 +1,19 @@
 ﻿import {randomUUID} from 'node:crypto'
+export function purgeWithdrawn(db,now=Date.now()){
+  for(const {owner,records} of db.prepare('SELECT owner,records FROM kitchens WHERE instr(records,?)>0').all('"withdrawn":true')){
+    const data=JSON.parse(records)
+    const expired=(data.orders||[]).filter(o=>{
+      if(o.flowVersion!==2 || !o.withdrawn)return false
+      const time=o.withdrawnAtMs??o.statusHistory?.find(e=>e.status==='已撤回')?.changedAtMs
+      return Number.isFinite(time) && now-time>=600000
+    })
+    if(!expired.length)continue
+    const ids=new Set(expired.map(o=>o.orderId))
+    data.withdrawnIds=[...new Set([...(data.withdrawnIds||[]),...ids])]
+    data.orders=data.orders.filter(o=>!ids.has(o.orderId))
+    db.prepare('UPDATE kitchens SET records=? WHERE owner=?').run(JSON.stringify(data),owner)
+  }
+}
 export const stages=['待接单','制作中','可开饭','已完成']
 export function version(order){
   const value=Object.hasOwn(order,'flowVersion')?order.flowVersion:1
@@ -10,8 +25,8 @@ export function terminal(order){
   return order.withdrawn===true || order.statusIndex===stages.length-1
 }
 function present(o,user){
-  const actor=o.statusIndex===2?o.createdBy:o.cookId
-  return {...o,id:o.orderId,stagesLabels:stages,canAdvance:!terminal(o)&&actor===user,
+  const allowed=user===o.cookId || (o.statusIndex===2 && user===o.createdBy)
+  return {...o,id:o.orderId,stagesLabels:stages,canAdvance:!terminal(o)&&allowed,
     canDelete:!terminal(o)&&o.statusIndex===0&&o.createdBy===user}
 }
 export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...item})){
@@ -30,9 +45,10 @@ export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...it
       return {ok:true,data:{...order,id:order.orderId,flowVersion:1,canDelete:false}}
     return legacy()
   }
-  const history=(role)=>order.statusHistory.push({status:order.status,statusIndex:order.statusIndex,changedAtMs:Date.now(),changedByRole:role})
+  const history=(role)=>order.statusHistory.push({status:order.status,statusIndex:order.statusIndex,changedAtMs:Date.now(),changedByRole:role,changedById:a.id})
   const notify=(user,message)=>{if(user!==a.id)(records.notifications||=[]).push({_id:randomUUID(),time:Date.now(),user,message})}
   if(input.action==='create'){
+    if(records.withdrawnIds?.includes(id))throw Error('该订单已撤回')
     if(order && order.createdBy!==a.id)throw Error('单号已被使用')
     if(!order){
       const selected=input.order?.items
@@ -58,11 +74,11 @@ export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...it
   if(input.action==='advance'){
     const expected=input.expectedStatus
     if(!Number.isInteger(expected)||expected<0||expected>2)throw Error('请刷新订单再操作')
-    if(a.id!==(expected===2?order.createdBy:order.cookId))throw Error('当前账号不能操作这一步')
+    if(a.id!==order.cookId && !(expected===2 && a.id===order.createdBy))throw Error('当前账号不能操作这一步')
     if(order.withdrawn||order.statusIndex<expected)throw Error('订单状态已变化')
     if(order.statusIndex===expected){
-      order.status=stages[++order.statusIndex];history(expected===2?'diner':'chef')
-      notify(expected===2?order.cookId:order.createdBy,order.status);storage.write(records)
+      order.status=stages[++order.statusIndex];history(expected===2 && a.id===order.createdBy?'diner':'chef')
+      notify(a.id===order.createdBy?order.cookId:order.createdBy,order.status);storage.write(records)
     }
     return {ok:true,data:present(order,a.id)}
   }
@@ -75,7 +91,7 @@ export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...it
         else {const {recipeSnapshot,...line}=bought;items.push(line)}
       }
       if(!cart)(records.cart_items||=[]).push(document)
-      order.withdrawn=true;order.status='已撤回';history('diner');notify(order.cookId,order.status);storage.write(records)
+      order.withdrawnAtMs=Date.now();order.withdrawn=true;order.status='已撤回';history('diner');notify(order.cookId,order.status);storage.write(records)
     }
     return {ok:true,data:{orderId:id,cartItems:items,order:present(order,a.id)}}
   }

@@ -1,4 +1,4 @@
-import {orderRequest} from './order-flow.mjs'
+import {purgeWithdrawn,orderRequest} from './order-flow.mjs'
 import {randomUUID} from 'node:crypto'
 import {readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
@@ -11,6 +11,10 @@ const pictureId=url=>/^\/dish-images\/([a-f0-9-]{36})\.jpg$/.exec(url)?.[1]
 
 export function makeApi(db,dir){
   let tail=Promise.resolve()
+  purgeWithdrawn(db)
+  setInterval(()=>{
+    tail=tail.then(()=>purgeWithdrawn(db)).catch(error=>console.error('撤回订单清理失败',error.message))
+  },1000).unref()
   const attempts=new Map()
   async function run(path,req,bytes){
     const data=bytes.length && path!=='/api/images'?JSON.parse(bytes.toString()):{}

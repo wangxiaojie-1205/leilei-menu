@@ -21,6 +21,7 @@ public final class ReminderJob extends JobService {
             JSONArray events=Network.json(server+"/api/events?after="+cursor,token).getJSONArray("events");
             NotificationManager nm=context.getSystemService(NotificationManager.class);
             nm.createNotificationChannel(new NotificationChannel("orders","订单和开饭提醒",NotificationManager.IMPORTANCE_DEFAULT));
+            if(!nm.areNotificationsEnabled() || nm.getNotificationChannel("orders").getImportance()==NotificationManager.IMPORTANCE_NONE)return;
             for(int i=0;i<events.length();i++){
                 JSONObject event=events.getJSONObject(i);
                 synchronized(ReminderJob.class){
