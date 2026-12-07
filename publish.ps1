@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
 .SYNOPSIS
 Build and publish the Android app and kitchen service for the version in AndroidManifest.xml.
@@ -30,7 +30,34 @@ function Invoke-Python([string[]]$ArgumentList) {
 }
 
 if (-not $UpdateOrigin) { $UpdateOrigin = 'https://wwj-leileimenu.duckdns.org' }
+# Use the local Android toolchain already provisioned for Life.
+if (-not $env:JAVA_HOME -and (Test-Path 'D:/life/android/.tools/jdk/bin/java.exe')) { $env:JAVA_HOME='D:/life/android/.tools/jdk' }
+if (-not $env:ANDROID_HOME -and -not $env:ANDROID_SDK_ROOT -and (Test-Path 'D:/life/android/.tools/android-sdk')) { $env:ANDROID_HOME='D:/life/android/.tools/android-sdk' }
+if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { $env:Path="$env:ProgramFiles/GitHub CLI;$env:Path" }
+if (-not $env:HTTPS_PROXY) {
+    $net=Get-ItemProperty 'HKCU:/Software/Microsoft/Windows/CurrentVersion/Internet Settings' -ErrorAction SilentlyContinue
+    if ($net -and $net.ProxyEnable -and $net.ProxyServer -match '^(localhost|127\.0\.0\.1):[0-9]+$') { $env:HTTPS_PROXY='http://'+$net.ProxyServer }
+}
+function Initialize-Signing {
+    if (-not $env:ANDROID_KEYSTORE) { $env:ANDROID_KEYSTORE=Join-Path $env:USERPROFILE 'AndroidSigning/leilei-menu/leilei-menu-release.p12' }
+    if (-not $env:ANDROID_KEY_ALIAS) { $env:ANDROID_KEY_ALIAS='leilei-menu-release' }
+    if (-not (Test-Path -LiteralPath $env:ANDROID_KEYSTORE -PathType Leaf)) { throw 'Release keystore missing.' }
+    $cache=Join-Path $env:LOCALAPPDATA 'LeileiMenu/signing'
+    $id=(Get-FileHash -LiteralPath $env:ANDROID_KEYSTORE).Hash
+    $file=Join-Path $cache "$id.xml"
+    if (-not $env:ANDROID_STORE_PASSWORD) {
+        $secret=if (Test-Path -LiteralPath $file) { Import-Clixml -LiteralPath $file } else { Read-Host '首次配置：输入蕾蕾菜单正式签名密码' -AsSecureString }
+        $env:ANDROID_STORE_PASSWORD=[Net.NetworkCredential]::new('', $secret).Password
+    }
+    if (-not $env:ANDROID_KEY_PASSWORD) { $env:ANDROID_KEY_PASSWORD=$env:ANDROID_STORE_PASSWORD }
+    Invoke-Checked (Join-Path $env:JAVA_HOME 'bin/keytool.exe') @('-list','-keystore',$env:ANDROID_KEYSTORE,'-alias',$env:ANDROID_KEY_ALIAS,'-storepass:env','ANDROID_STORE_PASSWORD') | Out-Null
+    if (-not (Test-Path -LiteralPath $file)) {
+        [IO.Directory]::CreateDirectory($cache) | Out-Null
+        ConvertTo-SecureString $env:ANDROID_STORE_PASSWORD -AsPlainText -Force | Export-Clixml -LiteralPath $file
+    }
+}
 function Build-Bundle {
+    if (-not $Preview) { Initialize-Signing }
     $required = @('JAVA_HOME')
     if (-not ($env:ANDROID_HOME -or $env:ANDROID_SDK_ROOT)) { $required += 'ANDROID_HOME' }
     if (-not $Preview) {
