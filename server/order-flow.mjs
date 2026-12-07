@@ -66,13 +66,14 @@ export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...it
   if(input.action==='create'){
     if(records.withdrawnIds?.includes(id))throw Error('该订单已撤回')
     if(order && order.createdBy!==a.id)throw Error('单号已被使用')
+    if(order?.withdrawn)throw Error('该订单已撤回')
     if(!order){
       const selected=input.order?.items
       if(typeof id!=='string'||!id||id.length>60||!Array.isArray(selected)||!selected.length||selected.length>50||new Set(selected.map(i=>i.id)).size!==selected.length)throw Error('订单内容不完整')
       const frozen=selected.map(w=>{
         const line=items.find(i=>i.id===w.id)
         if(!line||!sameAvoids(w.avoidIds,line.avoidIds)||!Number.isInteger(w.quantity)||w.quantity<1||w.quantity>line.quantity||line.quantity!==(w.expectedQuantity??w.quantity)||['name','dishId','remark','spiceId','recipeId','image'].some(k=>w[k]!==undefined && w[k]!==line[k]))throw Error('购物车已变化，请刷新并重新确认')
-        return {...snapshot(line),quantity:w.quantity}
+        return {...snapshot(line,records),quantity:w.quantity}
       })
       const couple=records.couples[0],cookId=(a.id===couple.ownerOpenid?couple.partnerOpenid:couple.ownerOpenid)||a.id
       const now=Date.now(),sequence=lastNumber(records)+1

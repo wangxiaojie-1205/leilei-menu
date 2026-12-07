@@ -219,7 +219,10 @@ export default ({
         this.setData({submitting:false})
         const unknown=['TypeError','TimeoutError','AbortError'].includes(error.name)
         this.setData({unknown,review:unknown?order:null})
-        if(!unknown)this.onPullDownRefresh()
+        if(!unknown){
+          platform.removeStorageSync('pending-checkout')
+          this.onPullDownRefresh()
+        }
         platform.showModal({title:'下单提示',content:unknown?'暂未确认下单结果，请重试':error.message,showCancel:false})
       })
   },

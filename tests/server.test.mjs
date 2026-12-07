@@ -86,8 +86,23 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
   assert.equal((await http('pair',a,{action:'lookup',invite:'invalid'})).status,404)
   const menu=(await ok('dishes',a,{action:'get'})).data
   assert.equal(menu.flatMap(c=>c.dishes).length,46)
-  menu[0].dishes[0].name='个人菜';await ok('dishes',a,{action:'save',categories:menu})
+  const change=(user,change)=>ok('dishes',user,{action:'change',change})
+  const saveDish=(user,category,before,dish)=>change(user,{kind:before?'edit':'add',id:dish.id,from:category.id,to:category.id,before,dish})
+  const deleteDish=(user,category,before)=>change(user,{kind:'delete',from:category.id,id:before.id,before})
+  const personalDish={...menu[0].dishes[0],name:'个人菜'}
+  assert.ok((await saveDish(a,menu[0],menu[0].dishes[0],personalDish)).ok)
+  menu[0].dishes[0]=personalDish
   const dish=menu[0].dishes[0].id,item={id:'one',dishId:dish,name:'鸡翅',quantity:1}
+  const sample={...menu[0].dishes[0],id:'audit-dish',name:'新增测试菜'}
+  menu[0].dishes.push(sample)
+  assert.ok((await saveDish(a,menu[0],null,sample)).ok)
+  assert.ok((await ok('dishes',a,{action:'get'})).data[0].dishes.some(d=>d.id===sample.id))
+  const variants=['mild','hot'].map(spiceId=>({...item,id:sample.id+'_'+spiceId,dishId:sample.id,spiceId}))
+  for(const line of variants)await ok('cart',a,{action:'add',item:line})
+  assert.deepEqual((await ok('cart',a,{action:'get'})).data.map(l=>l.spiceId).sort(),['hot','mild'])
+  await ok('cart',a,{action:'remove',itemIds:variants.map(l=>l.id)})
+  menu[0].dishes.pop()
+  assert.ok((await deleteDish(a,menu[0],sample)).ok)
   const addCart=()=>ok('cart',a,{action:'add',item})
   await addCart();await addCart()
   const ownOrder={id:'own',number:'1',createdAt:'1900-01-01',items:[{...item,expectedQuantity:2}]}
@@ -99,8 +114,7 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
   await ok('recipes',a,{dish,action:'save',name:'个人做法',steps:['煮']})
   assert.equal((await ok('pair',a,{action:'lookup',invite:b.invite})).name,'B')
   const bMenu=(await ok('dishes',b,{action:'get'})).data
-  bMenu[0].dishes[0].name='B的私人菜'
-  await ok('dishes',b,{action:'save',categories:bMenu})
+  assert.ok((await saveDish(b,bMenu[0],bMenu[0].dishes[0],{...bMenu[0].dishes[0],name:'B的私人菜'})).ok)
   await ok('role',b,{role:'chef'})
   await ok('cart',b,{action:'add',item})
   await ok('orders',b,{action:'create',order:{id:'b-history',number:'B1',items:[item]}})
@@ -108,6 +122,63 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
   const joinPair=(u,v)=>http('pair',u,{action:'join',invite:v.invite,target:v.id})
   const results=await Promise.all([joinPair(a,b),joinPair(a,b),joinPair(b,a)])
   assert.ok(results.every(r=>r.status===200 && r.obj.kitchen===b.kitchen));a.kitchen=b.kitchen
+  // Two distinct authenticated sessions take independent snapshots before each pair of writes.
+  const readMenu=async user=>(await ok('dishes',user,{action:'get'})).data
+  const readBoth=()=>Promise.all([readMenu(a),readMenu(b)])
+  {
+    let [left,right]=await readBoth()
+    const category=left[0].id
+    const lookup=(menu,id)=>menu.flatMap(c=>c.dishes).find(d=>d.id===id)
+    const ids=['merge-A','merge-B']
+    for(const [index,who,view] of [[0,a,left],[1,b,right]]){
+      assert.ok((await saveDish(who,view[0],null,{...view[0].dishes[0],id:ids[index],name:ids[index]})).ok)
+    }
+    let latest=await readMenu(a)
+    assert.deepEqual(ids.map(id=>lookup(latest,id).name),ids)
+    ;[left,right]=await readBoth()
+    for(const [index,who,view] of [[0,a,left],[1,b,right]]){
+      const old=lookup(view,ids[index])
+      assert.ok((await saveDish(who,view[0],old,{...old,name:old.name+' edited'})).ok)
+    }
+    latest=await readMenu(a)
+    assert.deepEqual(ids.map(id=>lookup(latest,id).name),ids.map(id=>id+' edited'))
+    ;[left,right]=await readBoth()
+    const edit=(who,view,name)=>saveDish(who,view[0],lookup(view,ids[0]),{...lookup(view,ids[0]),name})
+    assert.ok((await edit(a,left,'first')).ok)
+    const conflict=await edit(b,right,'second')
+    assert.equal(conflict.ok,false)
+    assert.equal(lookup(conflict.latest,ids[0]).name,'first')
+    assert.equal(lookup(await readMenu(b),ids[0]).name,'first')
+    ;[left,right]=await readBoth()
+    const order=left[0].dishes.map(d=>d.id)
+    const sort={kind:'sort',groups:[{category,before:order,after:[...order].reverse()}]}
+    assert.ok((await edit(b,right,'after edit')).ok)
+    assert.ok((await change(a,sort)).ok)
+    latest=await readMenu(b)
+    assert.deepEqual(latest[0].dishes.map(d=>d.id),sort.groups[0].after)
+    assert.equal(lookup(latest,ids[0]).name,'after edit')
+    assert.equal((await change(b,sort)).ok,false)
+    assert.deepEqual(await readMenu(b),latest)
+    ;[left,right]=await readBoth()
+    const old=lookup(left,ids[0])
+    const originalIds=left.flatMap(c=>c.dishes.map(d=>d.id)).sort()
+    assert.ok((await change(a,{kind:'edit',id:old.id,before:old,dish:old,from:category,to:left[1].id})).ok)
+    assert.equal((await edit(b,right,'stale move')).ok,false)
+    latest=await readMenu(b)
+    assert.deepEqual(latest.flatMap(c=>c.dishes.map(d=>d.id)).sort(),originalIds)
+    assert.ok(latest[1].dishes.some(d=>d.id===old.id))
+    ;[left,right]=await readBoth()
+    assert.ok((await deleteDish(a,left[1],lookup(left,ids[0]))).ok)
+    assert.equal((await saveDish(b,right[1],lookup(right,ids[0]),old)).ok,false)
+    latest=await readMenu(b)
+    assert.equal(lookup(latest,old.id),undefined)
+    const legacy=await ok('dishes',b,{action:'save',categories:right})
+    assert.equal(legacy.ok,false);assert.match(legacy.message,/升级/)
+    assert.deepEqual(await readMenu(b),latest)
+    // Restore the order of the original fixtures for subsequent lifecycle assertions.
+    const before=latest[0].dishes.map(d=>d.id)
+    assert.ok((await change(a,{kind:'sort',groups:[{category,before,after:[...before].reverse()}]})).ok)
+  }
   assert.equal((await joinPair(c,b)).status,409)
   assert.notEqual((await ok('dishes',a,{action:'get'})).data[0].dishes[0].name,'个人菜')
   for(const name of ['清淡版','蕾蕾版'])await ok('recipes',a,{dish,action:'save',name,steps:['洗','煮']})
@@ -123,6 +194,27 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
     const {chromium}=await import(process.env.PREVIEW_PLAYWRIGHT)
     const browser=await chromium.launch({channel:'msedge'})
     try{
+      const editor=await browser.newPage({viewport:{width:430,height:860}})
+      await editor.addInitScript(({base,token})=>localStorage.setItem('menu-account:'+base,token),{base,token:a.token})
+      await editor.goto(base+'/preview.html')
+      const ui=editor.frameLocator('#phone')
+      await ui.getByText('菜品管理',{exact:true}).first().click({timeout:5000})
+      const row=ui.locator('.dish-admin-item').filter({hasText:'merge-B edited'})
+      await row.getByLabel('编辑菜品').click()
+      const field=ui.getByPlaceholder('例如：可乐鸡翅')
+      await field.fill('保留我的草稿')
+      const latestMenu=await readMenu(b)
+      const original=latestMenu[0].dishes.find(d=>d.id==='merge-B')
+      assert.ok((await saveDish(b,latestMenu[0],original,{...original,name:'搭档的新名称'})).ok)
+      await ui.getByText('保存菜品',{exact:true}).click()
+      await ui.getByRole('dialog').getByText(/搭档的新名称/).waitFor({timeout:5000})
+      assert.equal(await field.inputValue(),'保留我的草稿')
+      assert.equal((await readMenu(a))[0].dishes.find(d=>d.id==='merge-B').name,'搭档的新名称')
+      await ui.getByRole('dialog').getByText('确定').click()
+      await ui.getByText('保存菜品',{exact:true}).click()
+      await ui.locator('.admin-name').getByText('保留我的草稿',{exact:true}).or(ui.getByText('保留我的草稿',{exact:true})).first().waitFor({timeout:5000})
+      assert.equal((await readMenu(b))[0].dishes.find(d=>d.id==='merge-B').name,'保留我的草稿')
+      await editor.close()
       for(const [account,label] of [[a,'等B接单'],[b,'接单']]){
         const page=await browser.newPage({viewport:{width:430,height:860}})
         await page.addInitScript(({base,token})=>localStorage.setItem('menu-account:'+base,token),{base,token:account.token})
@@ -234,6 +326,14 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
   assert.equal((await ok('events',b)).events.length,eventCount+1)
   for(let i=0;i<2;i++)assert.equal((await ok('orders',a,{action:'delete',orderId:'withdraw'})).data.order.withdrawn,true)
   assert.equal((await ok('cart',a,{action:'get'})).data.find(i=>i.id==='conflict').quantity,2)
+  const assertWithdrawnReplay=async expectedRows=>{
+    const events=(await ok('events',b)).events
+    assert.deepEqual(await ok('orders',a,retry),{ok:false,message:'该订单已撤回'})
+    assert.equal((await ok('orders',a,{action:'list'})).data.filter(o=>o.id==='withdraw').length,expectedRows)
+    assert.equal((await ok('cart',a,{action:'get'})).data.find(i=>i.id==='conflict').quantity,2)
+    assert.deepEqual((await ok('events',b)).events,events)
+  }
+  await assertWithdrawnReplay(1)
   await stop()
   const aged=new DatabaseSync(join(dir,'kitchen.sqlite'))
   const state=JSON.parse(aged.prepare('SELECT records FROM kitchens WHERE owner=?').get(b.id).records)
@@ -241,15 +341,51 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
   aged.prepare('UPDATE kitchens SET records=? WHERE owner=?').run(JSON.stringify(state),b.id)
   aged.close();await start()
   assert.ok(!(await ok('orders',a,{action:'list'})).data.some(o=>o.id==='withdraw'))
-  assert.equal((await ok('orders',a,retry)).ok,false)
+  await assertWithdrawnReplay(0)
   assert.equal((await ok('cart',a,{action:'get'})).data.find(i=>i.id==='conflict').quantity,2)
   const next={...retry,order:{...retry.order,id:'after-expiry'}}
   const [one,two]=await Promise.all([ok('orders',a,next),ok('orders',a,next)])
   assert.equal(Number(one.data.number),withdrawnNumber+1)
   assert.equal(one.data.number,two.data.number)
   await ok('orders',a,{action:'delete',orderId:next.order.id})
-  const sharedMenu=(await ok('dishes',b,{action:'get'})).data;sharedMenu[0].dishes.shift()
-  await ok('dishes',b,{action:'save',categories:sharedMenu})
+  for(const firstAction of ['advance','delete']){
+    const id='race-'+firstAction,line={...item,id,remark:'少油'}
+    await ok('cart',a,{action:'add',item:line})
+    await ok('orders',a,{action:'create',order:{id,items:[line]}})
+    const advance=()=>ok('orders',b,{action:'advance',orderId:id,expectedStatus:0})
+    const withdraw=()=>ok('orders',a,{action:'delete',orderId:id})
+    const result=await Promise.all(firstAction==='advance'?[advance(),withdraw()]:[withdraw(),advance()])
+    assert.equal(result.filter(r=>r.ok).length,1)
+    const stored=(await ok('orders',b,{action:'list'})).data.find(o=>o.id===id)
+    const qty=(await ok('cart',a,{action:'get'})).data.find(i=>i.id===id)?.quantity||0
+    assert.equal(stored.items[0].remark,'少油')
+    assert.equal(stored.statusHistory.length,2)
+    assert.equal(stored.statusHistory.at(-1).changedById,stored.withdrawn?a.id:b.id)
+    assert.deepEqual([stored.statusIndex,qty],stored.withdrawn?[0,1]:[1,0])
+    if(!stored.withdrawn)for(const expectedStatus of [1,2])await ok('orders',b,{action:'advance',orderId:id,expectedStatus})
+  }
+  const headers=u=>({Authorization:'Bearer '+u.token,'X-Kitchen-Id':u.kitchen})
+  const jpeg=Buffer.from([255,216,255,217])
+  const upload=await fetch(base+'/api/images',{method:'POST',headers:headers(b),body:jpeg})
+  assert.equal(upload.status,200)
+  const {fileID}=await upload.json()
+  const image=u=>fetch(base+fileID,{headers:headers(u)})
+  assert.equal((await image(c)).status,404)
+  await stop();await start()
+  assert.deepEqual(Buffer.from(await (await image(a)).arrayBuffer()),jpeg)
+  assert.deepEqual((await ok('events',c)).events.map(e=>e.id),notifications.slice(0,100).map(e=>e._id))
+  assert.ok(!(await ok('orders',c,{action:'list'})).data.length)
+  const concurrent={...item,id:'concurrent'}
+  const cartOp=(u,data)=>ok('cart',u,data)
+  await Promise.all([a,b].map(u=>cartOp(u,{action:'add',item:concurrent})))
+  await Promise.all([[a,1],[b,-1]].map(([u,delta])=>cartOp(u,{action:'changeQuantity',itemId:concurrent.id,delta})))
+  assert.equal((await cartOp(a,{action:'get'})).data.find(i=>i.id===concurrent.id).quantity,2)
+  await Promise.all([cartOp(b,{action:'remove',itemIds:[concurrent.id]}),cartOp(a,{action:'get'})])
+  assert.ok(!(await cartOp(b,{action:'get'})).data.some(i=>i.id===concurrent.id))
+  const sharedMenu=(await ok('dishes',b,{action:'get'})).data
+  assert.ok((await deleteDish(b,sharedMenu[0],sharedMenu[0].dishes[0])).ok)
+  const removed=await ok('orders',a,{action:'create',order:{id:'deleted-dish',items:next.order.items}})
+  assert.equal(removed.ok,false);assert.match(removed.message,/购物车已变化/)
   assert.equal((await http('recipes',b,{dish,action:'get'})).status,404)
   assert.ok((await ok('orders',b,{action:'list'})).data.some(o=>o.items[0].name==='鸡翅'))
   await ok('pair',b,{action:'leave',partner:a.id})
@@ -261,6 +397,10 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
   assert.equal((await ok('recipes',a,{dish,action:'get'})).versions[0].name,'个人做法')
   assert.equal((await ok('cart',a,{action:'get'})).data[0].quantity,1)
   assert.equal((await ok('orders',a,{action:'list'})).data[0].id,'own')
+  assert.equal((await image(a)).status,404)
+  assert.equal((await joinPair(a,b)).status,200)
+  a.kitchen=b.kitchen
+  assert.equal((await image(a)).status,200)
   await ok('logout',a,{});assert.equal((await http('me',a)).status,401)
   await ok('users',root,{action:'disable',id:c.id})
   assert.equal((await http('me',c)).status,401)

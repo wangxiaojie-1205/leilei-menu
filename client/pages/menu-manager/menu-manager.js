@@ -132,8 +132,9 @@ export default ({
     ensureCouple()
       .then(() => syncAndGetMenu(getCategories()))
       .then((cloudMenu) => {
+        if(this.data.editorVisible || this.data.sortVisible || this.menuSaveBusy)return
         saveCategories(cloudMenu)
-        this.loadMenu()
+        this.loadMenu(cloudMenu)
       })
       .catch((error) => {
         console.error('菜品管理云同步失败，继续使用本地菜单', error)
@@ -166,8 +167,9 @@ export default ({
     ensureCouple()
       .then(() => syncAndGetMenu(getCategories()))
       .then((cloudMenu) => {
+        if(this.data.editorVisible || this.data.sortVisible || this.menuSaveBusy)return
         saveCategories(cloudMenu)
-        this.loadMenu()
+        this.loadMenu(cloudMenu)
       })
       .catch((error) => console.error('共享菜单自动刷新失败', error))
       .then(() => {
@@ -175,29 +177,38 @@ export default ({
       })
   },
 
-  persistMenu(categories, successTitle, cleanupImages = []) {
-    this.menuSaveBusy = true
-    ensureCouple()
-      .then(() => saveCloudMenu(categories))
-      .then((cloudMenu) => {
-        saveCategories(cloudMenu)
-        this.loadMenu()
-        this.deleteCloudImages(cleanupImages)
-        platform.showToast({ title: successTitle, icon: 'success' })
-      })
-      .catch((error) => {
-        console.error('菜单修改云同步失败，已保存在本地', error)
-        platform.showToast({title:error.message || '保存失败，请重试'})
-        this.onShow()
-      })
-      .then(() => {
-        this.menuSaveBusy = false
-      })
+  async persistMenu(change, successTitle, cleanupImages = [], afterSave) {
+    if(this.menuSaveBusy)return
+    this.menuSaveBusy=true
+    try {
+      await ensureCouple()
+      const saved=await saveCloudMenu(change)
+      saveCategories(saved)
+      this.loadMenu(saved)
+      afterSave?.()
+      this.deleteCloudImages(cleanupImages)
+      platform.showToast({title:successTitle,icon:'success'})
+    } catch(error) {
+      if(!error.latest){platform.showToast({title:error.message || '保存失败，请重试'});return}
+      saveCategories(error.latest)
+      this.loadMenu(error.latest)
+      const group=error.latest.find(c=>c.dishes.some(d=>d.id===change.id))
+      const latest=group?.dishes.find(d=>d.id===change.id)
+      if(this.data.sortVisible){
+        this.sortDraft=JSON.parse(JSON.stringify(error.latest))
+        this.setData({sortDirty:false})
+        this.refreshSortState(this.sortDraft,this.data.sortCategoryId)
+      }
+      const detail=latest ? [group.title,latest.name,latest.description,...latest.tastes,latest.image].filter(Boolean).join(' · ') : ''
+      platform.showModal({title:'菜单已变化',content: change.kind==='sort'?'已显示最新顺序，请重新调整。':
+        latest?'搭档保存的内容：'+detail+'。请核对后决定是否再次保存。':'该菜已删除。你填写的内容仍保留，可以关闭编辑器。',
+        showCancel:false, success:()=>{if(change.kind==='edit' && latest){this.editBefore=latest;this.editFrom=group.id}}})
+    } finally {this.menuSaveBusy=false}
   },
 
-  loadMenu() {
+  loadMenu(categories) {
     try {
-      const categories = getCategories()
+      if(!Array.isArray(categories))categories=getCategories()
       const categoryOptions = categories.map((category) => ({
         id: category.id,
         title: category.title
@@ -240,7 +251,9 @@ export default ({
   },
 
   openSort() {
-    const categories = getCategories()
+    if(this.menuSaveBusy)return
+    const categories = this.data.categories
+    this.sortDraft=JSON.parse(JSON.stringify(categories))
     const preferredCategoryId = this.data.activeFilter !== 'all' ? this.data.activeFilter : this.data.sortCategoryId
     const sortCategoryId = categories.some((category) => category.id === preferredCategoryId)
       ? preferredCategoryId
@@ -261,7 +274,7 @@ export default ({
   chooseSortCategory(event) {
     const sortCategoryId = event.currentTarget.dataset.id
     this.setData({ sortCategoryId })
-    this.refreshSortState(this.data.categories, sortCategoryId)
+    this.refreshSortState(this.sortDraft, sortCategoryId)
   },
 
   refreshSortState(categories, preferredCategoryId) {
@@ -318,11 +331,11 @@ export default ({
     this.sortMovingType = ''
     this.sortMovingId = ''
     if (!type || fromIndex === toIndex || fromIndex < 0 || toIndex < 0) {
-      this.refreshSortState(this.data.categories, this.data.sortCategoryId)
+      this.refreshSortState(this.sortDraft, this.data.sortCategoryId)
       return
     }
 
-    let categories = getCategories()
+    let categories = this.sortDraft
     if (type === 'category') {
       categories = moveItem(categories, fromIndex, toIndex)
     } else {
@@ -330,20 +343,27 @@ export default ({
       if (!category || !category.dishes[fromIndex]) return
       category.dishes = moveItem(category.dishes, fromIndex, toIndex)
     }
-    categories = saveCategories(categories)
-    this.loadMenu()
+    this.sortDraft = categories
     this.setData({ sortDirty: true })
     this.refreshSortState(categories, this.data.sortCategoryId)
   },
 
   closeSort() {
-    const shouldSave = this.data.sortDirty
-    const categories = getCategories()
-    this.setData({ sortVisible: false, sortDirty: false })
-    if (shouldSave) this.persistMenu(categories, '顺序已更新')
+    if(this.menuSaveBusy)return
+    const groups=[]
+    const compare=(category,left,right)=>{
+      const before=left.map(x=>x.id),after=right.map(x=>x.id)
+      if(JSON.stringify(before)!==JSON.stringify(after))groups.push({category,before,after})
+    }
+    compare(null,this.data.categories,this.sortDraft)
+    for(const c of this.data.categories)compare(c.id,c.dishes,this.sortDraft.find(d=>d.id===c.id).dishes)
+    const close=()=>this.setData({sortVisible:false,sortDirty:false})
+    if(groups.length)this.persistMenu({kind:'sort',groups},'顺序已更新',[],close)
+    else close()
   },
 
   openAdd() {
+    if(this.menuSaveBusy)return
     if (this.data.categoryOptions.length === 0) {
       this.loadMenu()
       platform.showToast({ title: '菜单加载中，请稍后再试', icon: 'none' })
@@ -369,11 +389,14 @@ export default ({
   },
 
   openEdit(event) {
+    if(this.menuSaveBusy)return
     const id = event.currentTarget.dataset.id
     const dish = buildDishes(this.data.categories).find((item) => item.id === id)
     if (!dish) return
 
     const categoryIndex = this.data.categoryOptions.findIndex((category) => category.id === dish.categoryId)
+    this.editFrom=dish.categoryId
+    this.editBefore=this.data.categories[categoryIndex].dishes.find(d=>d.id===id)
     const imageIndex = IMAGE_OPTIONS.findIndex((option) => option.value === dish.image)
     this.setData({
       editorVisible: true,
@@ -396,6 +419,7 @@ export default ({
   },
 
   closeEditor() {
+    if(this.menuSaveBusy)return
     if (this.data.imageUploading) {
       platform.showToast({ title: '图片上传中，请稍候', icon: 'none' })
       return
@@ -561,32 +585,20 @@ export default ({
       return
     }
 
-    const categories = getCategories()
     const dish = {
-      id: form.id || `dish_${Date.now()}`,
+      id: form.id || crypto.randomUUID(),
       name,
       description,
       tastes,
       image: form.image
     }
 
-    if (editorMode === 'edit') {
-      categories.forEach((category) => {
-        category.dishes = category.dishes.filter((item) => item.id !== form.id)
+    const cleanup=previousDish && previousDish.image!==dish.image ? [previousDish.image] : []
+    this.persistMenu({kind:editorMode,id:dish.id,dish,to:form.categoryId,from:this.editFrom,before:this.editBefore},
+      editorMode==='add'?'添加成功':'修改成功',cleanup,()=>{
+        this.syncCart(dish,form.id)
+        this.setData({editorVisible:false})
       })
-    }
-
-    const targetCategory = categories.find((category) => category.id === form.categoryId)
-    if (!targetCategory) {
-      platform.showToast({ title: '请选择菜品分类', icon: 'none' })
-      return
-    }
-    targetCategory.dishes.push(dish)
-    saveCategories(categories)
-    this.syncCart(dish, form.id)
-    this.setData({ editorVisible: false, categories }, () => this.refreshList())
-    const cleanupImages = previousDish && previousDish.image !== dish.image ? [previousDish.image] : []
-    this.persistMenu(categories, editorMode === 'add' ? '添加成功' : '修改成功', cleanupImages)
   },
 
   deleteDish(event) {
@@ -594,6 +606,7 @@ export default ({
     const dish = buildDishes(this.data.categories).find((item) => item.id === id)
     if (!dish) return
 
+    const before=this.data.categories.find(c=>c.id===dish.categoryId).dishes.find(d=>d.id===id)
     platform.showModal({
       title: '删除菜品',
       content: `确定删除“${dish.name}”吗？`,
@@ -601,15 +614,7 @@ export default ({
       confirmColor: '#e65f4f',
       success: (result) => {
         if (!result.confirm) return
-        const categories = getCategories()
-        categories.forEach((category) => {
-          category.dishes = category.dishes.filter((item) => item.id !== id)
-        })
-        saveCategories(categories)
-        this.removeFromCart(id)
-        this.setData({ categories }, () => this.refreshList())
-        app.updateCartBadge()
-        this.persistMenu(categories, '已删除', [dish.image])
+        this.persistMenu({kind:'delete',id,from:dish.categoryId,before},'已删除',[dish.image],()=>this.removeFromCart(id))
       }
     })
   },

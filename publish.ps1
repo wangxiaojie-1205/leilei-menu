@@ -82,23 +82,7 @@ function Write-DeployCommands($Index, [string]$Folder) {
     if ($Index.tag -cne $tag -or $Index.kind -cne 'release' -or $Index.sourceCommit -cne $state.commit -or
         $Index.sourceCommit -cnotmatch '\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z' -or
         $Index.bundleSha256 -cnotmatch '\A[0-9a-f]{64}\z' -or $Index.sha256 -cnotmatch '\A[0-9a-f]{64}\z') { throw 'Unexpected published bundle identity.' }
-    $commands = @'
-#!/bin/sh
-sudo bash <<'LEILEI_DEPLOY'
-set -eu
-if [ -f /etc/leilei-menu/github.env ]; then set -a; . /etc/leilei-menu/github.env; set +a; fi
-dir=/opt/leilei-menu/releases/@TAG@
-install -d "$dir"
-for file in deploy.sh compose.yaml; do
-    auth=()
-    if [[ -n ${GH_TOKEN:-} ]]; then auth=(-H "Authorization: Bearer $GH_TOKEN"); fi
-    curl -fsSL "${auth[@]}" -H 'Accept: application/vnd.github.raw+json' "https://api.github.com/repos/wangxiaojie-1205/leilei-menu/contents/deployment/$file?ref=@COMMIT@" -o "$dir/$file.tmp"
-    mv "$dir/$file.tmp" "$dir/$file"
-done
-bash "$dir/deploy.sh" '@TAG@' '@COMMIT@' '@DIGEST@' '@BUNDLE@'
-LEILEI_DEPLOY
-'@
-    $commands = $commands.Replace('@COMMIT@', $Index.sourceCommit).Replace('@TAG@', $tag).Replace('@DIGEST@', $Index.sha256).Replace('@BUNDLE@', $Index.bundleSha256)
+    $commands = "sudo bash /opt/leilei-menu/update.sh $tag`n"
     [IO.Directory]::CreateDirectory($Folder) | Out-Null
     $path = Join-Path $Folder 'deploy.sh'
     [IO.File]::WriteAllText($path, ($commands.Replace("`r`n", "`n") + "`n"), [Text.UTF8Encoding]::new($false))

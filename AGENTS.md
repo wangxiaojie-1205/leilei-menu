@@ -12,7 +12,7 @@
 
 用户确认正式发布后，由 Codex 审查并提交本轮发布源码，将其推送到 wangxiaojie-1205/leilei-menu 的 main，并在本机调用上述发布入口。使用蕾蕾菜单原正式密钥和当前 Windows 用户已保存的加密签名配置自动签名。仅在凭据缺失或解密失败时提示用户在本机输入；密码和私钥始终留在发布机或用户的安全备份中。
 
-GitHub Release 和附件校验成功后，回复仅给出本次 Release 链接，以及从本次输出的 .local/release/<标签>/deploy.sh 原样读取的一整段 Xshell 代码块。用户复制到 VPS 执行。仅在收到部署成功的验证结果后确认 VPS 已更新。候选版按本地预览流程处理。
+GitHub Release 和附件校验成功后，回复仅给出本次 Release 链接，以及从本次输出的 .local/release/<标签>/deploy.sh 原样读取的一整段 Xshell 代码块。首次安装 deployment/update.sh 后，每次只交付指定标签的一行命令，由用户复制到 VPS 执行；以 VERIFY PASSED 为成功标记。仅在收到部署成功的验证结果后确认 VPS 已更新。候选版按本地预览流程处理。
 ## Android 发布前启动回归
 
 2026-12-07，0.2.1-build3 在 vivo V2405A 上覆盖安装后，已登录用户冷启动即闪退。启动时注册带网络约束的 ReminderJob，APK 清单遗漏 android.permission.ACCESS_NETWORK_STATE，JobScheduler 抛出 SecurityException。构建和签名校验均成功，但发布前漏验了保留登录态时的启动路径。0.2.2-build4 补齐清单后，同机覆盖安装和冷启动成功，进程持续运行，系统已登记 ReminderJob。

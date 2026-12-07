@@ -152,8 +152,55 @@ export function createHandler(db, config, adapters) {
     return result.data[0] || null
   }
 
-  async function saveMenu(coupleId, categories) {
-    const normalizedCategories = normalizeCategories(categories)
+  // The API serializes kitchen requests through the SQLite commit.
+  async function changeMenu(coupleId, change) {
+    const menu = await findMenu(coupleId)
+    if (!menu) throw Error('请刷新菜单后重试')
+    const categories = menu.categories
+    const conflict = () => ({ok:false, message:'菜单已被搭档修改，请重新核对', latest:menu.categories})
+    // Work on a copy so a rejected multi-list reorder returns the original menu.
+    const draft = structuredClone(categories)
+    if (change.kind === 'sort') {
+      for (const group of change.groups) {
+        const category = draft.find(c => c.id === group.category)
+        const list = group.category === null ? draft : category?.dishes
+        if (!list || JSON.stringify(list.map(x => x.id)) !== JSON.stringify(group.before)) return conflict()
+        const byId = new Map(list.map(x => [x.id,x]))
+        if (group.after.length !== list.length || new Set(group.after).size !== list.length ||
+            !group.after.every(id => byId.has(id))) throw Error('排序项目无效')
+        list.splice(0,list.length,...group.after.map(id => byId.get(id)))
+      }
+    } else {
+      const id = change.id
+      if (!id || text(id,60) !== id) throw Error('菜品编号无效')
+      const source = draft.find(c => c.dishes.some(d => d.id === id))
+      const position = source?.dishes.findIndex(d => d.id === id)
+      if (change.kind === 'add') {
+        if (source) return conflict()
+      } else {
+        if (!source || source.id !== change.from || !change.before ||
+            JSON.stringify(normalizeDish(source.dishes[position])) !== JSON.stringify(normalizeDish(change.before))) return conflict()
+      }
+      if (change.kind === 'delete') source.dishes.splice(position,1)
+      else {
+        if (!['add','edit'].includes(change.kind) || change.dish?.id !== id) throw Error('菜品操作无效')
+        const dest = draft.find(c => c.id === change.to)
+        if (!dest) return conflict()
+        const dish = normalizeDish(change.dish)
+        if (!dish.name) throw Error('请输入菜品名称')
+        if (dest === source) dest.dishes[position] = {...dest.dishes[position],...dish}
+        else {
+          if (dest.dishes.length >= 100) throw Error('该分类最多容纳 100 道菜')
+          const previous = source ? source.dishes.splice(position,1)[0] : {}
+          dest.dishes.push({...previous,...dish})
+        }
+      }
+    }
+    return {ok:true,data:await saveMenu(coupleId,draft,true)}
+  }
+
+  async function saveMenu(coupleId, categories, merged = false) {
+    const normalizedCategories = merged ? categories : normalizeCategories(categories)
     if (normalizedCategories.length === 0) throw new Error('菜单内容不能为空')
 
     const existing = await findMenu(coupleId)
@@ -200,8 +247,8 @@ export function createHandler(db, config, adapters) {
             data: menu ? menu.categories : await saveMenu(menuCoupleId, event.categories)
           }
         }
-        case 'save':
-          return { ok: true, data: await saveMenu(menuCoupleId, event.categories) }
+        case 'change': return await changeMenu(menuCoupleId,event.change)
+        case 'save': return {ok:false,message:'请升级 App 后重新打开菜品管理，再保存菜单'}
         case 'checkImage':
           return { ok: true, data: await checkImage(menuCoupleId, OPENID, event.fileID) }
         default:

@@ -6,7 +6,7 @@ import {createKitchen} from '../domain/engine.js'
 import {authenticate,createAccount,fail,kitchenStorage,login,logout,pairing,profile,resetPassword,transaction,selectRole} from './accounts.mjs'
 import {recipeRequest} from './recipes.mjs'
 
-const actions={couples:['get'],cart:['get','save','add','remove','changeQuantity','syncDish','removeDish'],orders:['list','create','advance','delete'],dishes:['get','save','checkImage']}
+const actions={couples:['get'],cart:['get','save','add','remove','changeQuantity','syncDish','removeDish'],orders:['list','create','advance','delete'],dishes:['get','change','save','checkImage']}
 const pictureId=url=>/^\/dish-images\/([a-f0-9-]{36})\.jpg$/.exec(url)?.[1]
 
 export function makeApi(db,dir){
@@ -97,11 +97,12 @@ export function makeApi(db,dir){
       if(!r.ok||(await r.json()).approved!==true)throw Error('图片审核未通过')
     }
     const dispatch=()=>createKitchen(storage,{},review).dispatch(name,data,a.id)
-    return name==="orders"?orderRequest(storage,a,data,dispatch,line=>{
+    return name==="orders"?orderRequest(storage,a,data,dispatch,(line,records)=>{
+      const available=records.dishes?.[0]?.categories?.some(c=>c.dishes.some(d=>d.id===line.dishId))
+      if(!available)throw Error('购物车已变化，菜品已删除，请重新确认')
       if(!line.recipeId)return {...line}
-      const dish=storage.read().dishes[0].categories.flatMap(c=>c.dishes).find(d=>d.id===line.dishId)
       const row=db.prepare('SELECT content FROM recipes WHERE owner=? AND dish=? AND id=?').get(a.active,line.dishId,line.recipeId)
-      if(!dish||!row)throw Error('所选做法已不可用，请移除该项并重新选择')
+      if(!row)throw Error('所选做法已不可用，请移除该项并重新选择')
       return {...line,recipeSnapshot:JSON.parse(row.content)}
     }):dispatch()
   }

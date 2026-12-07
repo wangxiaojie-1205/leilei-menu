@@ -9,7 +9,7 @@ function callMenu(action, data = {}) {
   }).then((response) => {
     const result = response.result
     if (!result || result.ok !== true) {
-      throw new Error(result && result.message ? result.message : '菜单服务暂时不可用')
+      throw Object.assign(new Error(result?.message || '菜单服务暂时不可用'), { latest: result?.latest })
     }
     return result.data
   })
@@ -22,8 +22,8 @@ function rememberSynced() {
 
 function syncAndGetMenu() {return callMenu('get')}
 
-function saveCloudMenu(categories) {
-  return callMenu('save', { categories }).then((savedCategories) => {
+function saveCloudMenu(change) {
+  return callMenu('change', { change }).then((savedCategories) => {
     rememberSynced()
     return savedCategories
   })
