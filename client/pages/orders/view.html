@@ -1,27 +1,19 @@
 <div class="page-shell orders-page">
-  <img data-fit="cover" class="orders-wallpaper" src="/images/cart-wallpaper.jpg" aria-hidden="true" />
+  <img data-fit="cover" class="orders-wallpaper" src="/images/cart-wallpaper.jpg" alt="" aria-hidden="true">
   <div class="orders-wallpaper-shade"></div>
 
   <div class="orders-page-content">
-    <div class="page-heading">
-      <div class="page-heading-top">
-        <div class="page-heading-copy">
-          <span class="page-title">饭菜正在路上</span>
-          <span class="page-subtitle">每一道菜，都有自己的进度</span>
-        </div>
-        <div :class="'refresh-button ' + (refreshing ? 'refresh-button--loading' : '')" @click="dispatch('manualRefresh', $event, {})" role="button" aria-label="刷新订单">↻</div>
-      </div>
-      <button v-if="offerReminder" class="secondary-button" @click="dispatch('enableReminder',$event,{})">开启开饭提醒</button>
-    </div>
+    <button v-if="offerReminder" class="secondary-button orders-reminder" @click="dispatch('enableReminder',$event,{})">开启开饭提醒</button>
 
     <template v-if="(orders.length)">
       <div class="order-card" v-for="(order, index) in (orders)" :key="order.id">
       <div class="order-header">
+        <span class="order-header-icon" aria-hidden="true">▤</span>
         <div>
-          <span class="order-number">订单 #{{order.number}}</span>
+          <span class="order-number">订单 #{{order.displayNumber || order.number}}</span>
           <span class="order-time">{{order.createdAt}} · 下单人：{{order.creatorName || '下单人'}}</span>
         </div>
-        <span :class="'order-status ' + (order.statusIndex === 3 ? 'order-status--ready' : '')">{{order.status}}</span>
+        <span :data-stage="order.statusIndex" :class="'order-status ' + (order.statusIndex === 3 ? 'order-status--ready' : '')">{{order.status}}</span>
       </div>
 
       <div class="progress-track">
@@ -48,10 +40,10 @@
 
       <div class="history-panel" v-if="(order.statusHistory.length)">
         <span class="history-title">进度记录</span>
-        <div class="history-item" v-for="(history, index) in (order.statusHistory)" :key="history.statusIndex">
+        <div class="history-item" v-for="(history, index) in (order.statusHistory)" :key="index">
           <div class="history-marker">
             <div class="history-dot"></div>
-            <div v-if="(history.statusIndex &lt; order.statusHistory.length - 1)" class="history-line"></div>
+            <div v-if="(index &lt; order.statusHistory.length - 1)" class="history-line"></div>
           </div>
           <div class="history-copy">
             <span class="history-status">{{history.status}}</span>

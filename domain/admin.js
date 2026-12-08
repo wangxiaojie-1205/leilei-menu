@@ -119,6 +119,8 @@ export function createHandler(db, config, adapters) {
         statusIndex: index,
         status: STATUS_LABELS[index],
         changedAtMs: Math.max(0, number(entry.changedAtMs, dateToMs(entry.changedAt))),
+        changedByName: text(entry.changedByName, 80),
+        changedById: text(entry.changedById, 80),
         changedByRole: text(entry.changedByRole || 'legacy', 20)
       })
     })
@@ -164,6 +166,7 @@ export function createHandler(db, config, adapters) {
     const statusIndex = Math.max(0, Math.min(STATUS_LABELS.length - 1, number(order.statusIndex)))
     return {
       id: order.orderId,
+      displayNumber: text(order.displayNumber, 30),
       number: text(order.number, 20),
       createdAt: text(order.createdAt, 40),
       createdAtMs: Number(order.createdAtMs) || 0,

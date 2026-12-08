@@ -82,6 +82,8 @@ const categories = [
   }
 ]
 
+const baseDishes = new Map(categories.flatMap(category => category.dishes.map(dish => [dish.id, dish])))
+
 const MENU_KEY = 'leilei_menu'
 const CATEGORY_ICONS = {
   meat: '🥩',
@@ -174,18 +176,22 @@ function withoutPrices(sourceCategories) {
   })
   if (!normalizedCategories.some((category) => category.id === 'soup')) {
     const soupCategory = categories.find((category) => category.id === 'soup')
-    normalizedCategories.push(clone(soupCategory))
+    normalizedCategories.push({ ...clone(soupCategory), dishes: soupCategory.dishes.map(normalizeDishPresentation) })
   }
   return normalizedCategories
 }
 
 function normalizeDishPresentation(dish) {
   const tastes = Array.isArray(dish.tastes) ? dish.tastes : []
+  const baseDish = baseDishes.get(dish.dishId || dish.id)
+  const image = baseDish && (!dish.image || dish.image === baseDish.image)
+    ? `/images/dishes/base/${baseDish.id}.jpg`
+    : dish.image || DISH_IMAGES_BY_NAME[dish.name]
   const savedDescription = typeof dish.description === 'string' ? dish.description.trim() : ''
   return {
     ...dish,
     tastes,
-    image: dish.image?.startsWith('/dish-images/') ? dish.image : (DISH_IMAGES_BY_NAME[dish.name] || dish.image),
+    image,
     description: savedDescription
       || DISH_DESCRIPTIONS[dish.id]
       || DISH_DESCRIPTIONS_BY_NAME[dish.name]

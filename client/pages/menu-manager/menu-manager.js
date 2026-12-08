@@ -139,42 +139,20 @@ export default ({
       .catch((error) => {
         console.error('菜品管理云同步失败，继续使用本地菜单', error)
       })
-    this.startMenuPolling()
   },
 
-  onHide() {
-    this.stopMenuPolling()
-  },
-
-  onUnload() {
-    this.stopMenuPolling()
-  },
-
-  startMenuPolling() {
-    this.stopMenuPolling()
-    this.menuPollingTimer = setInterval(() => this.refreshSharedMenu(), 12000)
-  },
-
-  stopMenuPolling() {
-    if (!this.menuPollingTimer) return
-    clearInterval(this.menuPollingTimer)
-    this.menuPollingTimer = null
-  },
-
-  refreshSharedMenu() {
+  onPullDownRefresh() {
     if (this.menuRefreshBusy || this.menuSaveBusy || this.data.editorVisible || this.data.sortVisible || this.data.imageUploading) return
     this.menuRefreshBusy = true
-    ensureCouple()
+    return ensureCouple()
       .then(() => syncAndGetMenu(getCategories()))
       .then((cloudMenu) => {
         if(this.data.editorVisible || this.data.sortVisible || this.menuSaveBusy)return
         saveCategories(cloudMenu)
         this.loadMenu(cloudMenu)
       })
-      .catch((error) => console.error('共享菜单自动刷新失败', error))
-      .then(() => {
-        this.menuRefreshBusy = false
-      })
+      .then(() => true)
+      .finally(() => { this.menuRefreshBusy = false })
   },
 
   async persistMenu(change, successTitle, cleanupImages = [], afterSave) {

@@ -24,6 +24,7 @@ function normalizeCartItem(item) {
   const avoidText = avoidLabels.length ? avoidLabels.join('、') : '默认'
   return {
     ...cleanItem,
+    image: item.image,
     id: cleanItem.dishId ? cleanItem.id : `${dishId}_${spiceId}_${avoidIds.join('_') || 'normal'}`,
     dishId,
     spiceId,
@@ -39,7 +40,7 @@ export default ({
   data: {
     cart: [],
     selectedIds: [],
-    selectedCount: 0,
+    selectedCount: 0, selectedDishCount: 0,
     allSelected: false,review:null,unknown:false,
     submitting: false
   },
@@ -47,7 +48,7 @@ export default ({
   onShow() {
     this.loadCart()
     app.updateCartBadge()
-    return this.onPullDownRefresh()
+    return this.onPullDownRefresh().then(synced=>{if(synced===false)platform.showToast({title:'购物车加载失败，请下拉重试'})})
   },
   async onPullDownRefresh(){
     if(this.data.submitting || this.data.review)return
@@ -61,10 +62,9 @@ export default ({
         platform.setStorageSync(app.globalData.cartKey, cloudCart)
         this.loadCart()
         app.updateCartBadge()
+        return true
       })
-      .catch((error) => {
-        platform.showToast({title:'刷新失败，请下拉重试'})
-      })
+      .catch(()=>false)
   },
 
   persistCart(items, mutation) {
@@ -157,6 +157,7 @@ export default ({
 
     this.setData({
       selectedCount,
+      selectedDishCount:new Set(selectedItems.map(item=>item.dishId || item.id)).size,
       allSelected: this.data.cart.length > 0 && selectedItems.length === this.data.cart.length
     })
   },

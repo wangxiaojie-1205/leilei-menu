@@ -1,9 +1,9 @@
 <div class="home-page">
   <div class="brand-header" :style="'padding-top: ' + (statusBarHeight) + 'px;'">
     <div class="brand-row">
-      <span class="brand-mark">🍽</span>
+      <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15a5 5 0 0 1-1-9 6 6 0 0 1 4 0 5 5 0 0 1 9 1 4.5 4.5 0 0 1-2 8v5H7zM8 17h8"/></svg></span>
       <span class="brand-name">蕾蕾菜单</span>
-      <button class="menu-manage" @click="manageMenu">菜品管理</button>
+      <button class="menu-manage" @click="manageMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-6 10 6-10 6zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg>菜品管理</button>
     </div>
   </div>
 
@@ -23,10 +23,10 @@
   <div class="menu-area">
     <div data-horizontal="" class="category-scroll">
       <div class="category-tabs">
-        <div v-for="(item, index) in (categories)" :key="item.id" :class="'category-tab category-tab--' + (item.id) + ' ' + (activeCategory === item.id ? 'category-tab--active' : '')" @click="dispatch('chooseCategory', $event, {id: (item.id)})">
+        <button type="button" v-for="(item, index) in (categories)" :key="item.id" :class="'category-tab category-tab--' + (item.id) + ' ' + (activeCategory === item.id ? 'category-tab--active' : '')" @click="dispatch('chooseCategory', $event, {id: (item.id)})">
           <span class="tab-icon">{{item.icon}}</span>
           <span>{{item.title}}</span>
-        </div>
+        </button>
       </div>
     </div>
 
@@ -47,13 +47,14 @@
               <span class="signature-tag">招牌</span>
             </div>
             <div class="dish-info">
-              <button class="dish-name recipe-name" @click.stop="openRecipe(dish)">{{dish.name}}<small>做法 ›</small></button>
+              <div class="dish-title-row"><button class="dish-name recipe-name" @click.stop="openRecipe(dish)">{{dish.name}}<small>做法 ›</small></button></div>
               <span class="dish-description">{{dish.description}}</span>
+              <span v-if="orderCounts" class="ordered-times">已点{{orderCounts[dish.id] || 0}}次</span>
               <div class="dish-bottom">
                 <div class="taste-list">
                   <span class="taste-tag" v-for="(taste, index) in (dish.tastes)" :key="taste">{{taste}}</span>
                 </div>
-                <div class="add-button" @click="dispatch('openDishConfig', $event, {dish: (dish)})" role="button" aria-label="加入购物车"><span class="add-symbol">+</span></div>
+                <button type="button" class="add-button" @click="dispatch('openDishConfig', $event, {dish: (dish)})" role="button" aria-label="加入购物车"><span class="add-symbol">+</span></button>
               </div>
             </div>
           </div>
@@ -63,16 +64,16 @@
   </div>
 
   <div v-if="(configVisible)" data-back-dismiss class="config-mask" @click="dispatch('closeDishConfig', $event, {})" @touchmove.stop="dispatch('stopPropagation', $event, {})">
-    <div class="config-panel" @click.stop="dispatch('stopPropagation', $event, {})">
+    <div class="config-panel" role="dialog" aria-modal="true" aria-labelledby="config-dish-title" @click.stop="dispatch('stopPropagation', $event, {})">
       <div class="config-handle"></div>
       <div class="config-dish">
-        <img data-fit="cover" class="config-image" :src="assetUrl((selectedDish.image))" />
+        <div class="config-image-frame"><img class="config-image" :src="assetUrl(selectedDish.image)" alt="" /></div>
         <div class="config-dish-copy">
-          <span class="config-dish-name">{{selectedDish.name}}</span>
+          <h2 class="config-dish-name" id="config-dish-title">{{selectedDish.name}}</h2>
           <span class="config-dish-category">{{selectedDish.category}}</span>
           <span class="config-dish-description">{{selectedDish.description}}</span>
         </div>
-        <div class="config-close" @click="dispatch('closeDishConfig', $event, {})" role="button" aria-label="关闭">×</div>
+        <button type="button" class="config-close" @click="dispatch('closeDishConfig', $event, {})" aria-label="关闭">×</button>
       </div>
 
       <div class="config-section">
@@ -81,7 +82,7 @@
           <span :class="(preferenceOptional ? 'optional-mark' : 'required-mark')">{{preferenceOptional ? '可选' : '必选'}}</span>
         </div>
         <div class="spice-options">
-          <div v-for="(item, index) in (spiceOptions)" :key="item.id" :class="'spice-option ' + (selectedSpiceId === item.id ? 'spice-option--active' : '')" @click="dispatch('chooseSpice', $event, {id: (item.id)})">{{item.label}}</div>
+          <button type="button" v-for="item in spiceOptions" :key="item.id" :aria-pressed="selectedSpiceId === item.id" :class="'spice-option ' + (selectedSpiceId === item.id ? 'spice-option--active' : '')" @click="dispatch('chooseSpice', $event, {id: (item.id)})">{{item.label}}</button>
         </div>
       </div>
 
@@ -98,12 +99,27 @@
         </div>
       </div>
 
-      <div class="config-section">
-        <div class="config-section-heading">
-          <label v-if="recipes.length">做法 <select :value="recipeId" @change="dispatch('chooseRecipe',$event,{})"><option value="">不指定</option><option v-for="r in recipes" :key="r.id" :value="r.id">{{r.name}}</option></select></label><span class="config-section-title">备注</span>
-          <span class="optional-mark">可选</span>
+      <div class="config-section config-fields">
+        <div class="config-field">
+          <span class="config-section-title" id="dish-recipe-label">做法</span>
+          <details v-if="recipes.length" class="config-recipe-picker">
+            <summary class="config-recipe-trigger" aria-labelledby="dish-recipe-label dish-recipe-value">
+              <span id="dish-recipe-value">{{recipes.find(recipe => recipe.id === recipeId)?.name || '不指定'}}</span>
+            </summary>
+            <div class="config-recipe-options" role="group" aria-label="可选做法">
+              <button v-for="recipe in [{id:'', name:'不指定'}, ...recipes]" :key="recipe.id" type="button"
+                class="config-recipe-option" :aria-pressed="recipeId === recipe.id"
+                @click="dispatch('chooseRecipe',$event,{id:recipe.id})">
+                <span>{{recipe.name}}</span><span v-if="recipeId === recipe.id" class="config-recipe-check" aria-hidden="true">✓</span>
+              </button>
+            </div>
+          </details>
+          <span v-else class="config-recipe-trigger config-recipe-empty">不指定</span>
         </div>
-        <input class="remark-input" :value="(remark)" maxlength="40" placeholder="例如：少油一点、汤多一点" @input="dispatch('updateRemark', $event, {})" />
+        <label class="config-field" for="dish-remark">
+          <span class="config-section-heading"><span class="config-section-title">备注</span><span class="optional-mark">可选</span></span>
+          <input id="dish-remark" class="remark-input" :value="remark" maxlength="40" placeholder="例如：少油一点、汤多一点" @input="dispatch('updateRemark', $event, {})" />
+        </label>
       </div>
 
       <div class="config-footer">

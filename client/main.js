@@ -1,7 +1,9 @@
+import {usePullRefresh,pullDistance,pullLoading} from './pull-refresh.js'
 import platform,{ui,go,back,answer,openRecipe,assetUrl,isNative,endpoint,saveEndpoint,toast} from './platform.js'
 import {createApp,h,reactive,ref,toRefs,onMounted,onBeforeUnmount,watch,Fragment} from 'vue'
 import model1 from './pages/index/index.js'
 import {render as render1} from './pages/index/view.html'
+import { normalizeDishPresentation } from '../domain/menu.js'
 import model2 from './pages/cart/cart.js'
 import {render as render2} from './pages/cart/view.html'
 import model3 from './pages/orders/orders.js'
@@ -43,12 +45,10 @@ function makePage(model,render){
     state.canManageOrders=!!ui.me && chef===ui.me.id
     state.kitchenRoleLabel=state.canManageOrders?'我要做饭':'我要吃饭'
   })
-  let touchY=null
-  function pullStart(e){touchY=window.scrollY<=0 && !document.querySelector('.editor-mask,.config-mask,.sort-mask,.profile-mask')?e.touches[0].clientY:null}
-  function pullEnd(e){if(touchY!==null && e.changedTouches[0].clientY-touchY>85)page.onPullDownRefresh?.();touchY=null}
-  onMounted(()=>{page.onLoad?.();page.onShow?.();window.addEventListener('touchstart',pullStart,{passive:true});window.addEventListener('touchend',pullEnd)})
-  onBeforeUnmount(()=>{page.onHide?.();page.onUnload?.();window.removeEventListener('touchstart',pullStart);window.removeEventListener('touchend',pullEnd)})
-  return {...toRefs(state),dispatch,assetUrl,localOnly:false,openRecipe,manageMenu:()=>go('menu-manager')}
+  if(page.onPullDownRefresh)usePullRefresh(page.onPullDownRefresh,()=>ui.route==='recipe'||state.review||state.submitting)
+  onMounted(()=>{page.onLoad?.();page.onShow?.()})
+  onBeforeUnmount(()=>{page.onHide?.();page.onUnload?.()})
+  return {...toRefs(state),dispatch,assetUrl,cartImage:item=>assetUrl(normalizeDishPresentation(item).image),localOnly:false,openRecipe,manageMenu:()=>go('menu-manager')}
  },render}
 }
 const pages={login:Login,us:Profile,users:Users,recipe:Recipe,
@@ -68,6 +68,7 @@ const application=createApp({setup(){
  return ()=>{const id=ui.route,hasTabs=tabs.some(t=>t[0]===id),modal=ui.dialog
  const parent=id==='recipe'?ui.recipe.from:id
  return h('div',{id:'screen',class:{'with-tabs':hasTabs}},[
+ h('div',{class:'pull-feedback',style:{height:pullDistance.value+'px'},'aria-hidden':'true'},pullDistance.value?(pullLoading.value?'正在刷新…':pullDistance.value>=42?'松开刷新':'下拉刷新'):''),
  ['users','menu-manager','recipe'].includes(id)?btn('‹  返回',back,{class:'app-back'}):null,
  h('div',{key:parent,hidden:id==='recipe'},[pages[parent]?h(pages[parent]):h('p',{class:'account-page'},'正在连接厨房…')]),
  id==='recipe'?h(Recipe):null,

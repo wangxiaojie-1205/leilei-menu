@@ -270,6 +270,8 @@ export function createHandler(db, config, adapters) {
         statusIndex: index,
         status: STATUS_LABELS[index],
         changedAtMs: Math.max(0, number(entry.changedAtMs, dateToMs(entry.changedAt))),
+        changedByName: text(entry.changedByName, 80),
+        changedById: text(entry.changedById, 80),
         changedByRole: text(entry.changedByRole || 'legacy', 20)
       })
     })
@@ -295,6 +297,7 @@ export function createHandler(db, config, adapters) {
     return {
       flowVersion: 1,
       id: order.orderId,
+      displayNumber: order.displayNumber,
       number: order.number,
       createdAt: order.createdAt,
       createdAtMs: order.createdAtMs,
@@ -435,6 +438,8 @@ export function createHandler(db, config, adapters) {
         statusIndex: nextStatusIndex,
         status,
         changedAtMs: Date.now(),
+        changedById: openid,
+        changedByName: memberNickname(couple, openid),
         changedByRole
       })
       await transaction.collection(ORDERS_COLLECTION).doc(existing._id).update({

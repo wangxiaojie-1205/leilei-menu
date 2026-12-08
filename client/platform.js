@@ -15,7 +15,7 @@ export function go(next){
  window.scrollTo(0,0)
 }
 export function openRecipe(dish){
- ui.recipe={id:dish.dishId||dish.id,name:dish.name,from:ui.route,scroll:window.scrollY}
+ ui.recipe={id:dish.dishId||dish.id,name:dish.name,image:dish.image,from:ui.route,scroll:window.scrollY}
  go('recipe')
 }
 export function back(){

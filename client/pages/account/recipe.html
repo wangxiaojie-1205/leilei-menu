@@ -1,10 +1,10 @@
-<section class="account-page"><p class="kicker">制作方法</p><h1>{{dish.name}}</h1>
+<section class="account-page cookbook"><header class="recipe-hero"><div><p class="kicker">制作方法</p><h1>{{dish.name}}</h1></div><img v-if="dish.image" :class="{'base-dish-photo': (dish.image || '').includes('/dishes/base/')}" :src="assetUrl(dish.image)" alt=""></header>
   <p v-if="error" role="alert">{{error}}</p>
   <template v-if="ready && !editor">
     <div v-if="!versions.length" class="account-card"><p>这道菜还没有做法</p><button class="primary" @click="edit()">添加第一种做法</button></div>
-    <article v-for="v in versions" :key="v.id" class="account-card">
-      <h2>{{v.name}}</h2><template v-if="v.ingredients"><h3>食材和用量</h3><p class="preserve">{{v.ingredients}}</p></template>
-      <h3>制作步骤</h3><ol><li v-for="(step,i) in v.steps" :key="i">{{step}}</li></ol>
+    <article v-for="v in versions" :key="v.id" class="account-card recipe-version">
+      <h2>{{v.name}}</h2><template v-if="v.ingredients"><h3>食材和用量</h3><ul class="ingredients"><li v-for="(ingredient,i) in recipeIngredients(v.ingredients)" :key="i"><span v-if="ingredient.art" aria-hidden="true" class="ingredient-art" :style="ingredient.art"></span><span>{{ingredient.label}}</span></li></ul></template>
+      <h3>制作步骤</h3><ol class="steps"><li v-for="(step,i) in v.steps" :key="i">{{step}}</li></ol>
       <div class="recipe-tools"><button @click="edit(v)">编辑</button><button :disabled="busy" @click="del(v)">删除</button></div>
     </article>
     <button v-if="versions.length" class="account-link" @click="edit()">新增版本</button>

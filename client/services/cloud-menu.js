@@ -11,7 +11,7 @@ function callMenu(action, data = {}) {
     if (!result || result.ok !== true) {
       throw Object.assign(new Error(result?.message || '菜单服务暂时不可用'), { latest: result?.latest })
     }
-    return result.data
+    return data.includeOrderCounts ? result : result.data
   })
 }
 
@@ -21,6 +21,8 @@ function rememberSynced() {
 }
 
 function syncAndGetMenu() {return callMenu('get')}
+
+function getMenuWithCounts() {return callMenu('get', {includeOrderCounts:true})}
 
 function saveCloudMenu(change) {
   return callMenu('change', { change }).then((savedCategories) => {
@@ -44,6 +46,7 @@ function resetMenuCloudState() {
 
 export {
   syncAndGetMenu,
+  getMenuWithCounts,
   saveCloudMenu,
   checkCloudDishImage,
   markMenuPendingSync,

@@ -225,7 +225,7 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
         if(account===a){
           await addCart()
           await phone.getByRole('button',{name:'购物车',exact:true}).click()
-          await phone.getByText('全选',{exact:true}).click()
+          await phone.getByRole('button',{name:'全选',exact:true}).click()
           let creates=0
           await page.route('**/api/cart',async route=>{
             if(route.request().postDataJSON()?.action==='changeQuantity'){
@@ -236,7 +236,7 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
           })
           page.on('request',r=>{if(r.url().endsWith('/api/orders') && r.postDataJSON()?.action==='create')creates++})
           await phone.getByLabel('增加数量').click()
-          await phone.getByRole('button',{name:'下单',exact:true}).click()
+          await phone.getByRole('button',{name:'去下单',exact:true}).click()
           await phone.getByText('购物车修改失败，已刷新，请核对后提交').waitFor({timeout:5000})
           assert.equal(creates,0)
           assert.equal(await phone.locator('.item-check').isChecked(),true)
@@ -244,7 +244,7 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
           await phone.getByRole('button',{name:'确定'}).click()
           await page.unroute('**/api/cart')
           await phone.getByLabel('增加数量').click()
-          await phone.getByRole('button',{name:'下单',exact:true}).click()
+          await phone.getByRole('button',{name:'去下单',exact:true}).click()
           let lost=true
           await page.route('**/api/orders',async route=>{
             if(lost && route.request().postDataJSON()?.action==='create'){
@@ -321,11 +321,16 @@ test('账号登录、权限、配对竞争、做法、订单、解绑、注销�
   const eventCount=(await ok('events',b)).events.length
   const stale={...retry,order:{...retry.order,items:[{...retry.order.items[0],avoidIds:['garlic']}]}}
   assert.match((await ok('orders',a,stale)).message,/购物车已变化/)
+  const countFor=async user=>(await ok('dishes',user,{action:'get',includeOrderCounts:true})).orderCounts[dish]||0
+  const beforeA=await countFor(a),beforeB=await countFor(b)
   const withdrawnNumber=Number((await ok('orders',a,retry)).data.number)
   assert.equal(Number((await ok('orders',a,retry)).data.number),withdrawnNumber)
   assert.equal((await ok('events',b)).events.length,eventCount+1)
+  assert.equal(await countFor(a),beforeA+1)
+  assert.equal(await countFor(b),beforeB)
   for(let i=0;i<2;i++)assert.equal((await ok('orders',a,{action:'delete',orderId:'withdraw'})).data.order.withdrawn,true)
   assert.equal((await ok('cart',a,{action:'get'})).data.find(i=>i.id==='conflict').quantity,2)
+  assert.equal(await countFor(a),beforeA)
   const assertWithdrawnReplay=async expectedRows=>{
     const events=(await ok('events',b)).events
     assert.deepEqual(await ok('orders',a,retry),{ok:false,message:'该订单已撤回'})

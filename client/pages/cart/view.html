@@ -1,12 +1,20 @@
-<div v-if="review" class="page-shell account-page">
-  <h2>确认订单</h2>
-  <article class="cart-item" v-for="line in review.items" :key="line.id"><div>
-    <strong>{{line.name}} × {{line.quantity}}</strong><p>{{line.preferenceText}}</p>
-    <p v-if="line.recipeName">做法：{{line.recipeName}}</p><p v-if="line.remark">备注：{{line.remark}}</p>
-  </div></article><p>共 {{review.items.reduce((n,i)=>n+i.quantity,0)}} 份</p>
-  <button :disabled="submitting || unknown" @click="dispatch('cancelReview',$event,{})">返回修改</button>
-  <button class="order-button" :disabled="submitting" @click="dispatch('confirmOrder',$event,{})">{{unknown?'重试':'确认下单'}}</button>
-</div><div v-else class="page-shell cart-page">
+<section v-if="review" class="page-shell review-page">
+  <header class="kitchen-hero review-hero">
+    <button type="button" class="review-back" aria-label="返回购物车" :disabled="submitting || unknown" @click="dispatch('cancelReview',$event,{})">‹</button>
+    <h1>确认订单</h1><p>确认勾选的菜，再一起下单</p>
+  </header>
+  <article class="account-card review-item" v-for="line in review.items" :key="line.id">
+    <header><img :src="cartImage(line)" alt=""><h2>{{line.name}} × {{line.quantity}}</h2></header>
+    <dl class="review-specs">
+      <div v-for="[label,value,mark] in [['辣度',line.spiceLabel || '默认','♨'],['忌口',line.avoidLabels?.join('、') || '默认','⊘'],['做法',line.recipeName || '未指定','♨'],['备注',line.remark,'▤']]" v-show="value" :key="label"><dt><span aria-hidden="true">{{mark}}</span>{{label}}</dt><dd>{{value}}</dd></div>
+    </dl>
+  </article>
+  <div class="review-total">共 {{review.items.reduce((n,i)=>n+i.quantity,0)}} 份</div>
+  <div class="review-actions">
+    <button type="button" :disabled="submitting || unknown" @click="dispatch('cancelReview',$event,{})">返回修改</button>
+    <button type="button" class="order-button" :disabled="submitting" @click="dispatch('confirmOrder',$event,{})">{{submitting?'下单中':unknown?'重试':'确认下单'}}</button>
+  </div>
+</section><div v-else class="page-shell cart-page">
   <img data-fit="cover" class="cart-wallpaper" src="/images/cart-wallpaper.jpg" aria-hidden="true" />
   <div class="cart-wallpaper-shade"></div>
 
@@ -19,37 +27,33 @@
     <template v-if="(cart.length)">
       <div data-group="" class="cart-list" @change="dispatch('onSelectionChange', $event, {})">
         <div class="cart-item" v-for="(item, index) in (cart)" :key="item.id">
-          <input type="checkbox" class="item-check" :value="(item.id)" :checked="(item.checked)" />
-          <img data-fit="cover" class="cart-image" :src="assetUrl((item.image))" />
-          <div class="cart-content">
+          <label class="cart-check"><input type="checkbox" :aria-label="'选择'+item.name" class="item-check" :value="(item.id)" :checked="(item.checked)" /><span aria-hidden="true">✓</span></label>
+          <img data-fit="cover" class="cart-image" :src="cartImage(item)" />
             <div class="cart-row">
               <span class="cart-name">{{item.name}}</span>
-              <span class="remove-button" @click.stop="dispatch('removeItem', $event, {id: (item.id)})">删除</span>
+              <button type="button" class="remove-button" :aria-label="'删除'+item.name" @click.stop="dispatch('removeItem', $event, {id: (item.id)})"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/></svg>删除</button>
             </div>
-            <span class="cart-category">{{item.category}}</span>
-            <span class="cart-preference">{{item.preferenceText}}{{item.recipeName ? " · "+item.recipeName : ""}}</span>
-            <span v-if="(item.remark)" class="cart-remark">备注：{{item.remark}}</span>
+            <dl class="cart-specs">
+              <div v-for="([label,value],i) in [['分类',item.category],['辣度',item.spiceLabel],['忌口',item.avoidLabels.join('、') || '默认'],['做法',item.recipeName || '未指定']]" :key="label"><dt><svg aria-hidden="true" viewBox="0 0 24 24"><path :d="['M4 13c0-5 6-10 12-9 5 1 6 6 3 10-2 3-4 2-7 5-4 3-9 0-8-6z M15 8a1.5 1.5 0 1 0 .1 0', 'M3 19c6 0 11-4 13-12l4 2c0 8-8 14-17 10z M17 7c0-3 2-4 4-4', 'M4 20C1 10 8 4 20 4c0 12-6 17-14 15m-2 2L15 10', 'M3 9h18M5 10v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8M6 8c2-6 10-6 12 0M10 4h4'][i]"/></svg>{{label}}</dt><dd>{{value}}</dd></div>
+            </dl>
             <div class="cart-row cart-row--bottom">
+              <span v-if="item.remark" class="cart-remark"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 3v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM7 9h10m-10 4h6"/></svg>备注：{{item.remark}}</span>
               <div class="stepper">
                 <div class="step-button step-button--minus" @click.stop="dispatch('changeQuantity', $event, {id: (item.id), delta: '-1'})" role="button" aria-label="减少数量">−</div>
                 <span class="step-count">{{item.quantity}}</span>
                 <div class="step-button step-button--plus" @click.stop="dispatch('changeQuantity', $event, {id: (item.id), delta: '1'})" role="button" aria-label="增加数量">+</div>
               </div>
             </div>
-          </div>
         </div>
       </div>
 
       <div class="cart-summary-wrap">
         <div class="cart-summary">
-          <div class="select-all" @click="dispatch('toggleAll', $event, {})">
-            <div :class="'select-circle ' + (allSelected ? 'select-circle--active' : '')">{{allSelected ? '✓' : ''}}</div>
-            <span>全选</span>
-          </div>
-          <div class="summary-detail">
-            <span class="summary-count">已选 {{selectedCount}} 份</span>
-          </div>
-          <button class="order-button" :disabled="(selectedCount === 0 || submitting)" @click="dispatch('submitOrder', $event, {})">{{submitting ? '下单中' : '下单'}}</button>
+          <button type="button" class="select-all" :aria-label="allSelected?'取消全选':'全选'" :aria-pressed="allSelected" @click="dispatch('toggleAll', $event, {})">
+            <span :class="'select-circle ' + (allSelected ? 'select-circle--active' : '')" aria-hidden="true">{{allSelected ? '✓' : ''}}</span>
+            <span>已选 <strong>{{selectedDishCount}}</strong> 道菜</span>
+          </button>
+          <button class="order-button" :disabled="selectedCount === 0 || submitting" @click="dispatch('submitOrder', $event, {})">{{submitting ? '下单中' : '去下单'}} <span aria-hidden="true">›</span></button>
         </div>
       </div>
     </template>

@@ -53,7 +53,7 @@
       <div class="admin-order" v-for="(order, index) in (orders)" :key="order.id">
         <div class="order-heading">
           <div>
-            <span class="order-number">订单 #{{order.number}}</span>
+            <span class="order-number">订单 #{{order.displayNumber || order.number}}</span>
             <span class="order-time">{{order.createdAt}} · 下单人：{{order.creatorName || '下单人'}}</span>
           </div>
           <span :class="'order-status ' + (order.statusIndex === 3 ? 'order-status--ready' : '')">{{order.status}}</span>

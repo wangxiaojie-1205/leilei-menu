@@ -20,12 +20,13 @@ function normalizeOrders(storedOrders) {
   return (Array.isArray(storedOrders) ? storedOrders : []).map(({ total, ...order }) => ({
     ...order,
     statusHistory: (Array.isArray(order.statusHistory) ? order.statusHistory : []).map((entry) => ({
+      ...entry,
       statusIndex: Number(entry.statusIndex) || 0,
       status: entry.status || STATUS_LABELS[Number(entry.statusIndex) || 0],
       changedAtMs: Number(entry.changedAtMs) || 0,
       changedAtText: formatHistoryTime(entry.changedAtMs),
       changedByRole: entry.changedByRole || 'legacy',
-      changedByLabel: ROLE_LABELS[entry.changedByRole] || '历史记录'
+      changedByLabel: entry.changedByName || (entry.changedById && (entry.changedById === order.createdBy ? order.creatorName : entry.changedById === order.cookId ? order.cookName : null)) || ROLE_LABELS[entry.changedByRole] || '历史记录'
     })),
     items: (order.items || []).map(({ price, ...item }) => {
       const cleanItem = normalizeDishPresentation(item)
@@ -50,8 +51,7 @@ export default ({
     canManageOrders: false,
     kitchenRoleLabel: '正在确认本次选择',
     advancingOrderId: '',
-    deletingOrderId: '',
-    refreshing: false
+    deletingOrderId: ''
   },
 
   enableReminder() {
@@ -65,17 +65,11 @@ export default ({
   },
 
   onPullDownRefresh() {
-    this.loadOrders({ manual: true, showToast: false })
-      .then(() => platform.stopPullDownRefresh())
+    return this.loadOrders()
   },
 
-  manualRefresh() {
-    this.loadOrders({ manual: true, showToast: true })
-  },
-
-  loadOrders(options = {}) {
+  loadOrders() {
     if (this.orderLoadPromise) return this.orderLoadPromise
-    if (options.manual) this.setData({ refreshing: true })
 
     const storedOrders = platform.getStorageSync(app.globalData.orderKey) || []
     const cleanOrders = normalizeOrders(storedOrders)
@@ -111,15 +105,9 @@ export default ({
       })
 
     this.orderLoadPromise = Promise.all([identityPromise, ordersPromise])
-      .then(([, synced]) => {
-        if (options.showToast) {
-          platform.showToast({ title: synced ? '订单已刷新' : '刷新失败，请重试', icon: 'none' })
-        }
-        return synced
-      })
+      .then(([, synced]) => synced)
       .then((synced) => {
         this.orderLoadPromise = null
-        this.setData({ refreshing: false })
         return synced
       })
     return this.orderLoadPromise

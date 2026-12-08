@@ -1,7 +1,7 @@
 import {post} from '../../account-session.js'
 import { getCategories, saveCategories, buildMenuCategories } from '../../data/menu.js'
 import { ensureCouple } from '../../services/cloud-couple.js'
-import { syncAndGetMenu } from '../../services/cloud-menu.js'
+import { getMenuWithCounts } from '../../services/cloud-menu.js'
 import {
   syncAndGetCart,
   addCloudCartItem
@@ -70,6 +70,7 @@ export default ({
         copy: '每一道菜都带着偏爱上桌'
       }
     ],
+    orderCounts:null,
     categories: initialCategories,
     activeCategory: initialActiveCategory.id,
     activeCategoryData: initialActiveCategory,
@@ -88,15 +89,15 @@ export default ({
 
     ensureCouple()
       .then(() => {
-        const localMenu = getCategories()
         const localCart = platform.getStorageSync(app.globalData.cartKey) || []
         return Promise.all([
-          syncAndGetMenu(localMenu),
+          getMenuWithCounts(),
           syncAndGetCart(localCart)
         ])
       })
       .then(([cloudMenu, cloudCart]) => {
-        const categories = saveCategories(cloudMenu)
+        this.setData({orderCounts:cloudMenu.orderCounts ?? null})
+        const categories = saveCategories(cloudMenu.data)
         platform.setStorageSync(app.globalData.cartKey, cloudCart)
         this.showCategories(categories)
         app.updateCartBadge()
@@ -104,41 +105,20 @@ export default ({
       .catch((error) => {
         console.error('首页云数据同步失败，继续使用本地缓存', error)
       })
-    this.startMenuPolling()
   },
 
-  onHide() {
-    this.stopMenuPolling()
-  },
-
-  onUnload() {
-    this.stopMenuPolling()
-  },
-
-  startMenuPolling() {
-    this.stopMenuPolling()
-    this.menuPollingTimer = setInterval(() => this.refreshSharedMenu(), 12000)
-  },
-
-  stopMenuPolling() {
-    if (!this.menuPollingTimer) return
-    clearInterval(this.menuPollingTimer)
-    this.menuPollingTimer = null
-  },
-
-  refreshSharedMenu() {
+  onPullDownRefresh() {
     if (this.menuRefreshBusy || this.data.configVisible) return
     this.menuRefreshBusy = true
-    ensureCouple()
-      .then(() => syncAndGetMenu(getCategories()))
+    return ensureCouple()
+      .then(() => getMenuWithCounts())
       .then((cloudMenu) => {
-        const categories = saveCategories(cloudMenu)
+        this.setData({orderCounts:cloudMenu.orderCounts ?? null})
+        const categories = saveCategories(cloudMenu.data)
         this.showCategories(categories)
       })
-      .catch((error) => console.error('共享菜单自动刷新失败', error))
-      .then(() => {
-        this.menuRefreshBusy = false
-      })
+      .then(() => true)
+      .finally(() => { this.menuRefreshBusy = false })
   },
 
   showCategories(sourceCategories) {
@@ -176,7 +156,12 @@ export default ({
     }).catch(e=>platform.showToast({title:e.message}))
   },
 
-  chooseRecipe(e){this.setData({recipeId:e.detail.value})},
+  chooseRecipe(event) {
+    this.setData({ recipeId: event.currentTarget.dataset.id })
+    const picker = event.target.closest('.config-recipe-picker')
+    picker.open = false
+    picker.querySelector('summary').focus({ preventScroll: true })
+  },
   closeDishConfig() {
     this.setData({ configVisible: false, selectedDish: null })
   },

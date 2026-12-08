@@ -1,4 +1,4 @@
-import {purgeWithdrawn,orderRequest} from './order-flow.mjs'
+import {backfillDisplayNumbers,purgeWithdrawn,orderRequest} from './order-flow.mjs'
 import {randomUUID} from 'node:crypto'
 import {readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
@@ -11,6 +11,7 @@ const pictureId=url=>/^\/dish-images\/([a-f0-9-]{36})\.jpg$/.exec(url)?.[1]
 
 export function makeApi(db,dir){
   let tail=Promise.resolve()
+  transaction(db,()=>backfillDisplayNumbers(db))
   purgeWithdrawn(db)
   setInterval(()=>{
     tail=tail.then(()=>purgeWithdrawn(db)).catch(error=>console.error('撤回订单清理失败',error.message))
@@ -97,6 +98,19 @@ export function makeApi(db,dir){
       if(!r.ok||(await r.json()).approved!==true)throw Error('图片审核未通过')
     }
     const dispatch=()=>createKitchen(storage,{},review).dispatch(name,data,a.id)
+    if(name==='dishes' && data.action==='get' && data.includeOrderCounts===true){
+      const result=await dispatch()
+      if(result.ok){
+        const counts=new Map()
+        for(const order of storage.read().orders||[]){
+          if(order.createdBy!==a.id || order.withdrawn) continue
+          const dishIds=new Set((order.items||[]).map(item=>item.dishId).filter(Boolean))
+          for(const id of dishIds) counts.set(id,(counts.get(id)||0)+1)
+        }
+        result.orderCounts=Object.fromEntries(counts)
+      }
+      return result
+    }
     return name==="orders"?orderRequest(storage,a,data,dispatch,(line,records)=>{
       const available=records.dishes?.[0]?.categories?.some(c=>c.dishes.some(d=>d.id===line.dishId))
       if(!available)throw Error('购物车已变化，菜品已删除，请重新确认')

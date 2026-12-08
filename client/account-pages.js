@@ -1,6 +1,8 @@
+import {usePullRefresh} from './pull-refresh.js'
+import {recipeIngredients} from './ingredient-art.js'
 import {ref,reactive,onMounted} from 'vue'
-import platform,{ui,go,toast} from './platform.js'
-import {request,post,signIn,signOut,contextChanged} from './account-session.js'
+import platform,{ui,go,toast,assetUrl} from './platform.js'
+import {request,post,signIn,signOut,contextChanged,refreshMe} from './account-session.js'
 import {render as loginView} from './pages/account/login.html'
 import {render as profileView} from './pages/account/profile.html'
 import {render as usersView} from './pages/account/users.html'
@@ -22,6 +24,7 @@ export const Login={render:loginView,setup(){
 }}
 export const Profile={render:profileView,setup(){
   const invite=ref(''),action=actions()
+  usePullRefresh(async()=>{await refreshMe();return true},()=>action.busy.value)
   const select=role=>action.run(async()=>{
     try{ui.me=await post('role',{role})}
     catch(e){
@@ -48,6 +51,7 @@ export const Profile={render:profileView,setup(){
 export const Users={render:usersView,setup(){
   const list=ref([]),form=reactive({name:'',login:'',password:'',gender:''}),reset=ref(null),nextPassword=ref(''),action=actions()
   const load=async()=>list.value=await request('/api/users')
+  usePullRefresh(load,()=>action.busy.value||Boolean(reset.value))
   onMounted(()=>action.run(load))
   const create=()=>action.run(async()=>{
     await post('users',{action:'create',...form})
@@ -68,9 +72,10 @@ export const Recipe={render:recipeView,setup(){
   const send=(op,data={})=>post('recipes',{action:op,dish:dish.id,...data})
   const load=async()=>{const result=await send('get');versions.value=result.versions;ready.value=true}
   onMounted(()=>action.run(load))
+  usePullRefresh(load,()=>action.busy.value||Boolean(editor.value))
   const edit=v=>editor.value=v?{...v,steps:[...v.steps]}:{name:'',ingredients:'',steps:['']}
   const move=(i,n)=>{const steps=editor.value.steps;steps.splice(i+n,0,steps.splice(i,1)[0])}
   const save=()=>action.run(async()=>{versions.value=(await send('save',editor.value)).versions;editor.value=null;toast('做法已保存')})
   const del=v=>action.run(async()=>{if(await confirm('删除这个做法？','确定删除「'+v.name+'」？'))versions.value=(await send('delete',{id:v.id,revision:v.revision})).versions})
-  return {...action,dish,versions,editor,ready,edit,move,save,del}
+  return {...action,assetUrl,recipeIngredients,dish,versions,editor,ready,edit,move,save,del}
 }}

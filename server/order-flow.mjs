@@ -1,4 +1,23 @@
 import {randomUUID} from 'node:crypto'
+const shanghaiDay = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'})
+export function nextDisplayNumber(records, time) {
+  const day = shanghaiDay.format(time).replaceAll('-', '')
+  const counters = records.dailyOrderCounts ||= {}
+  counters[day] = (counters[day] || 0) + 1
+  return day + '-' + counters[day]
+}
+
+export function backfillDisplayNumbers(db) {
+  for (const {owner,records} of db.prepare('SELECT owner,records FROM kitchens').all()) {
+    const kitchen = JSON.parse(records)
+    const pending = (kitchen.orders || []).filter(o => !o.displayNumber && Number.isFinite(o.createdAtMs) && o.createdAtMs > 0 && Number.isFinite(new Date(o.createdAtMs).getTime()))
+    if (!pending.length) continue
+    pending.sort((a,b) => a.createdAtMs - b.createdAtMs)
+    for (const order of pending) order.displayNumber = nextDisplayNumber(kitchen,order.createdAtMs)
+    db.prepare('UPDATE kitchens SET records=? WHERE owner=?').run(JSON.stringify(kitchen),owner)
+  }
+}
+
 function lastNumber(records){
   return (records.orders||[]).reduce((max,order)=>{
     const n=Number(order.number)
@@ -48,7 +67,7 @@ export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...it
   if(input.action==='list'){
     rows.forEach(version)
     const result=await legacy()
-    if(result.ok)result.data=result.data.map(o=>{const raw=rows.find(r=>r.orderId===o.id);return version(raw)===2?present(raw,a.id):{...o,flowVersion:1}})
+    if(result.ok)result.data=result.data.map(o=>{const raw=rows.find(r=>r.orderId===o.id);return version(raw)===2?present(raw,a.id):{...o,displayNumber:raw.displayNumber,flowVersion:1}})
     return result
   }
   if(order && version(order)===1){
@@ -56,7 +75,7 @@ export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...it
       return {ok:true,data:{...order,id:order.orderId,flowVersion:1,canDelete:false}}
     return legacy()
   }
-  const history=(role)=>order.statusHistory.push({status:order.status,statusIndex:order.statusIndex,changedAtMs:Date.now(),changedByRole:role,changedById:a.id})
+  const history=(role)=>order.statusHistory.push({status:order.status,statusIndex:order.statusIndex,changedAtMs:Date.now(),changedByRole:role,changedById:a.id,changedByName:a.name})
   const notifyAndSave=(user,message)=>{
     const event=user!==a.id?{_id:randomUUID(),time:Date.now(),user,message}:null
     if(event)(records.notifications||=[]).push(event)
@@ -79,7 +98,7 @@ export async function orderRequest(storage,a,input,legacy,snapshot=item=>({...it
       const now=Date.now(),sequence=lastNumber(records)+1
       if(!Number.isSafeInteger(sequence))throw Error('厨房单号超出范围')
       records.lastOrderNumber=sequence
-      order={flowVersion:2,orderId:id,coupleId:a.active,createdBy:a.id,creatorName:a.name,cookId,cookName:(cookId===couple.ownerOpenid?couple.ownerNickname:couple.partnerNickname)||a.name,number:String(sequence).padStart(6,'0'),createdAt:new Date(now).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,16),createdAtMs:now,statusIndex:0,status:stages[0],statusHistory:[],items:frozen}
+      order={flowVersion:2,orderId:id,coupleId:a.active,createdBy:a.id,creatorName:a.name,cookId,cookName:(cookId===couple.ownerOpenid?couple.ownerNickname:couple.partnerNickname)||a.name,displayNumber:nextDisplayNumber(records,now),number:String(sequence).padStart(6,'0'),createdAt:new Date(now).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,16),createdAtMs:now,statusIndex:0,status:stages[0],statusHistory:[],items:frozen}
       history('diner');rows.push(order);records.orders=rows
       for(const line of frozen)items.find(i=>i.id===line.id).quantity-=line.quantity
       cart.items=items.filter(i=>i.quantity>0)

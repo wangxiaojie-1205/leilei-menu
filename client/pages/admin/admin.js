@@ -15,7 +15,7 @@ function decorateOrders(orders) {
     statusHistory: (Array.isArray(order.statusHistory) ? order.statusHistory : []).map((entry) => ({
       ...entry,
       changedAtText: formatHistoryTime(entry.changedAtMs),
-      changedByLabel: ROLE_LABELS[entry.changedByRole] || '历史记录'
+      changedByLabel: entry.changedByName || (entry.changedById && (entry.changedById === order.createdBy ? order.creatorName : entry.changedById === order.cookId ? order.cookName : null)) || ROLE_LABELS[entry.changedByRole] || '历史记录'
     }))
   }))
 }
